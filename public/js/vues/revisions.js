@@ -1,6 +1,6 @@
 // Révisions : minuteur Pomodoro, fiches (répétition espacée), liste "à réviser" et méthodes.
 
-import { h, remplir, majuscule, cocherAnime, icone, fmt, fmtDuree, cleJour, plusJours, debutSemaine, jourCourt, feuille, confirmer, toast, confettis, videEtat, classeNote } from '../ui.js';
+import { h, remplir, majuscule, cocherAnime, icone, fmt, fmtDuree, cleJour, plusJours, debutSemaine, jourCourt, jourLong, feuille, confirmer, toast, confettis, videEtat, classeNote } from '../ui.js';
 import { store } from '../store.js';
 import { infoMatiere, listeMatieres, logoMatiere, tuileEmoji } from '../matieres.js';
 import { minuteur, formatChrono, NOMS_MODES } from '../minuteur.js';
@@ -8,8 +8,9 @@ import { barres } from '../graphiques.js';
 import { series } from '../gamification.js';
 import { periodeCourante, moyennesParParent } from '../calculs.js';
 import { devoirsAVenir, basculerFait } from '../agenda-donnees.js';
+import { detecterControles, preparation, joursRestants, planRevision, nomControle } from '../controles.js';
 
-const ONGLETS = [['pomodoro', '🍅 Pomodoro'], ['fiches', '🃏 Fiches'], ['liste', '✅ À faire'], ['methodes', '💡 Méthodes']];
+const ONGLETS = [['controles', '🎯 Contrôles'], ['pomodoro', '🍅 Pomodoro'], ['fiches', '🃏 Fiches'], ['liste', '✅ À faire'], ['methodes', '💡 Méthodes']];
 const INTERVALLES = [0, 1, 2, 4, 8, 16]; // jours avant de revoir une fiche, selon sa boîte (1 à 5)
 
 let session = null; // révision de fiches en cours
@@ -360,6 +361,77 @@ function vueListe() {
 }
 
 // ---------------------------------------------------------------------
+// Contrôles à venir
+// ---------------------------------------------------------------------
+export function planifierRevisions(c) {
+  const info = infoMatiere(c.matiere);
+  const deja = new Set(store.liste('evenements').filter((e) => e.controleId === c.id).map((e) => e.jour));
+  const jours = planRevision(c).filter((j) => !deja.has(j));
+  for (const jour of jours) {
+    store.ajouter('evenements', {
+      categorie: 'revision', titre: `Révision : ${nomControle(c)}`, matiere: c.matiere || null, jour,
+      debut: '18:00', fin: '18:45', repetition: 'aucune', jusqua: null, couleur: null, lieu: '', note: '', exceptions: [], faits: [], controleId: c.id,
+    });
+  }
+  toast(jours.length ? `🗓️ ${jours.length} séance${jours.length > 1 ? 's' : ''} de révision ajoutée${jours.length > 1 ? 's' : ''} (18 h – 18 h 45) dans ton agenda` : 'Tes révisions sont déjà planifiées ✓', 3500);
+}
+
+export function carteControle(c, naviguer, { compact = false, i = 0 } = {}) {
+  const info = c.matiere ? infoMatiere(c.matiere) : { couleur: '#ef4444' };
+  const prep = preparation(store.perso, c);
+  const j = joursRestants(c.date);
+  const rebours = j === 0 ? 'Aujourd’hui' : j === 1 ? 'Demain' : `J-${j}`;
+  const urgence = j <= 1 ? 'urgent' : j <= 4 ? 'bientot' : '';
+  const planifie = store.liste('evenements').some((e) => e.controleId === c.id);
+  const barre = h('div', { style: { width: '0%', background: prep.pret ? 'var(--vert)' : undefined } });
+  requestAnimationFrame(() => requestAnimationFrame(() => { barre.style.width = `${Math.round(prep.part * 100)}%`; }));
+  const description = c.description && c.description.length > 140 ? `${c.description.slice(0, 140)}…` : c.description;
+  return h('div', { class: `controle ${compact ? 'compact cliquable' : 'anim'}`, style: { '--i': i, '--couleur': info.couleur }, onclick: compact ? () => naviguer('#/revisions/controles') : null },
+    h('div', { class: 'ligne-flex', style: { alignItems: 'flex-start', gap: '12px' } },
+      c.matiere ? logoMatiere(info) : tuileEmoji('📝', '#ef4444'),
+      h('div', { class: 'flex-1' },
+        h('div', { class: 'titre' }, nomControle(c)),
+        h('div', { class: 'sous' }, majuscule(jourLong(c.date))),
+        !compact && description ? h('div', { class: 'petit texte-2', style: { marginTop: '4px', whiteSpace: 'pre-line' } }, description) : null,
+      ),
+      h('span', { class: `compte-rebours ${urgence}` }, rebours),
+    ),
+    h('div', { class: 'preparation' },
+      h('div', { class: 'barre-progres' }, barre),
+      h('div', { class: 'petit gras', style: { color: prep.pret ? 'var(--vert)' : 'var(--texte-2)' } },
+        prep.pret ? (prep.manuel ? '✅ Prêt (coché par toi)' : '✅ Prêt ! Tu as bien révisé') : `${prep.minutes} / ${prep.objectif} min révisées`),
+    ),
+    compact ? null : h('div', { class: 'actions-controle' },
+      h('button', { class: 'bouton petit', onclick: () => { minuteur.choisirMatiere(c.matiere || null); naviguer('#/revisions/pomodoro'); } }, '🍅 Réviser'),
+      h('button', { class: 'bouton petit secondaire', onclick: () => planifierRevisions(c) }, planifie ? '✓ Planifié' : '🗓️ Planifier'),
+      h('button', {
+        class: 'bouton petit fantome',
+        onclick: () => {
+          store.definir('controles', c.id, { date: c.date, matiere: c.matiere, type: c.type, titre: c.titre, source: c.source, pretManuel: !prep.manuel });
+          toast(prep.manuel ? 'D’accord, on continue de réviser 💪' : '✅ Noté : tu es prêt !');
+        },
+      }, prep.manuel ? 'Annuler « prêt »' : '✓ Je suis prêt'),
+    ),
+  );
+}
+
+function vueControles(naviguer) {
+  const controles = detecterControles(store.pronote, store.perso);
+  const prets = controles.filter((c) => preparation(store.perso, c).pret).length;
+  return h('div', {},
+    h('div', { class: 'banniere info anim' }, h('span', { style: { fontSize: '22px' } }, '🎯'), h('div', {},
+      h('b', {}, 'Repérés tout seuls dans Pronote. '),
+      'L’appli cherche « contrôle », « DS », « interro », « évaluation », « bac blanc »… dans tes devoirs et ton emploi du temps. Tu peux aussi en ajouter un dans l’Agenda (type « Contrôle »).')),
+    controles.length ? h('p', { class: 'petit texte-2 gras', style: { margin: '0 2px 10px' } }, `${controles.length} à venir · ${prets} prêt${prets > 1 ? 's' : ''}. Chaque Pomodoro sur la matière remplit la jauge.`) : null,
+    controles.length
+      ? controles.map((c, i) => carteControle(c, naviguer, { i: Math.min(i + 1, 8) }))
+      : h('div', { class: 'carte' }, videEtat('🎉', 'Aucun contrôle repéré', 'Rien de prévu dans tes devoirs Pronote pour le moment. Profites-en pour avancer tes fiches !',
+        h('button', { class: 'bouton petit', onclick: () => naviguer('#/agenda?ajouter=1') }, '➕ Ajouter un contrôle'))),
+    h('p', { class: 'centre texte-3 tres-petit', style: { marginTop: '6px' } }, 'Objectif de révision : environ 3 Pomodoros pour un contrôle, 4 pour un DS, 7 pour un bac blanc.'),
+  );
+}
+
+// ---------------------------------------------------------------------
 // Méthodes
 // ---------------------------------------------------------------------
 const METHODES = [
@@ -383,8 +455,9 @@ function vueMethodes() {
 
 // ---------------------------------------------------------------------
 export function afficher(racine, { params, naviguer }) {
-  const onglet = ONGLETS.some(([id]) => id === params[0]) ? params[0] : 'pomodoro';
-  const vues = { pomodoro: vuePomodoro, fiches: vueFiches, liste: vueListe, methodes: vueMethodes };
+  const parDefaut = detecterControles(store.pronote, store.perso).length ? 'controles' : 'pomodoro';
+  const onglet = ONGLETS.some(([id]) => id === params[0]) ? params[0] : parDefaut;
+  const vues = { controles: () => vueControles(naviguer), pomodoro: vuePomodoro, fiches: vueFiches, liste: vueListe, methodes: vueMethodes };
   remplir(racine, h('header', { class: 'entete' }, h('h1', {}, 'Révisions')),
     h('div', { class: 'puces', style: { marginBottom: '14px' } }, ONGLETS.map(([id, nom]) => h('button', {
       class: `puce ${id === onglet ? 'active' : ''}`, onclick: () => naviguer(`#/revisions/${id}`),

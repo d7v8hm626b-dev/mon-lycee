@@ -12,11 +12,12 @@ export const REGLAGES_DEFAUT = {
   objectifs: { ect: 14, gea: 12, eco: 12, aes: 11.5, droit: 13 },
   formations: ['ect', 'gea', 'eco', 'aes', 'droit'],
   agenda: { afficherCours: true, debut: 7, fin: 25 },
+  notifs: { notes: true, cours: true, avance: 10, matin: true, heureMatin: '07:00', changements: true, controles: true, boost: true },
   maj: 0,
 };
 
 function persoVide() {
-  return { evenements: [], taches: [], seances: [], pomodoros: [], paquets: [], cartes: [], sessionsFiches: [], badges: [], reglages: {} };
+  return { evenements: [], taches: [], seances: [], pomodoros: [], paquets: [], cartes: [], sessionsFiches: [], badges: [], controles: [], reglages: {} };
 }
 
 function fusionProfonde(base, ajout) {

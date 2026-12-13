@@ -652,3 +652,31 @@ a { color: var(--accent-texte); }
 .scan video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scan .viseur { position: absolute; inset: 12% 18%; border: 3px solid rgba(255, 255, 255, 0.92); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28); animation: viser 1.6s ease-in-out infinite; }
 @keyframes viser { 50% { transform: scale(0.96); opacity: 0.75; } }
+
+/* ---------- Contrôles à venir ---------- */
+.controle {
+  background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-m, 18px);
+  padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden;
+  box-shadow: var(--ombre);
+}
+.controle::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--couleur, var(--accent));
+}
+.controle .titre { font-weight: 750; font-size: 15.5px; }
+.controle .sous { font-size: 13px; color: var(--texte-2); }
+.controle.compact { box-shadow: none; background: var(--surface-2); border-color: transparent; padding: 12px; margin-bottom: 8px; }
+.controle.compact:last-child { margin-bottom: 0; }
+.controle.cliquable { cursor: pointer; }
+.compte-rebours {
+  flex-shrink: 0; font-weight: 800; font-size: 13px; padding: 5px 10px; border-radius: 999px;
+  background: var(--accent-doux, rgba(108, 92, 231, .14)); color: var(--accent-texte, var(--accent)); white-space: nowrap;
+}
+.compte-rebours.bientot { background: var(--orange-doux, rgba(234, 138, 0, .14)); color: var(--orange); }
+.compte-rebours.urgent { background: var(--rouge-doux, rgba(225, 29, 72, .13)); color: var(--rouge); animation: pulsation 1.6s ease-in-out infinite; }
+@keyframes pulsation { 50% { transform: scale(1.06); } }
+.controle .preparation { margin-top: 10px; display: grid; gap: 6px; }
+.controle .barre-progres > div { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+.actions-controle { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.actions-controle .bouton { flex: 1 1 auto; }
+@media (prefers-reduced-motion: reduce) { .compte-rebours.urgent { animation: none; } }

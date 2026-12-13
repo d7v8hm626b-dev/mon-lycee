@@ -19,6 +19,7 @@ const { fusionnerPerso } = require('./lib/perso');
 const { Notifications } = require('./lib/notifications');
 const securite = require('./lib/securite');
 const { heureParis } = require('./lib/outils');
+const { Rappels, preferences } = require('./lib/rappels');
 
 const VERSION = require('./package.json').version;
 const config = chargerConfig();
@@ -26,7 +27,9 @@ const stockage = creerStockage(config);
 const bibliotheque = config.demo ? require('./lib/demo') : require('@blockshub/pawnote-lts');
 const synchro = new SynchroPronote({ stockage, bibliotheque });
 const notifications = new Notifications({ synchro, config });
-synchro.surNouvellesNotes((nouvelles, etat) => notifications.nouvellesNotes(nouvelles, etat));
+synchro.surNouvellesNotes((nouvelles, etat) => (preferences(etat).notes ? notifications.nouvellesNotes(nouvelles, etat) : null));
+const rappels = new Rappels({ synchro, notifications });
+synchro.surChangementEdt((ancien, nouveau) => rappels.changements(ancien, nouveau));
 const antiDevinette = new securite.AntiDevinette();
 
 const DOSSIER_PUBLIC = path.join(__dirname, 'public');
@@ -319,7 +322,7 @@ const routes = {
 
   'POST /api/push/test': async (req, res, { connecte }) => {
     if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
-    const r = await notifications.envoyer({ titre: '🔔 Notifications activées !', corps: 'Tu seras prévenu à chaque nouvelle note.', url: '/#/accueil', tag: 'test' });
+    const r = await notifications.envoyer({ titre: '🔔 Notifications activées !', corps: 'Tu seras prévenu de tes nouvelles notes, de tes prochains cours et de tes contrôles.', url: '/#/accueil', tag: 'test' });
     json(res, 200, r);
   },
 
@@ -522,6 +525,8 @@ async function demarrer() {
   });
 
   setInterval(() => synchroAuto().catch((e) => console.error(e)), 60 * 1000);
+  // Rappels (prochain cours, résumé du matin, contrôles, boosts) : on regarde chaque minute.
+  setInterval(() => rappels.verifier().catch((e) => console.error('Rappels :', e.message)), 60 * 1000);
 
   // En ligne (Render gratuit), le serveur s'endort après 15 min sans visite :
   // il se rend visite à lui-même toutes les 10 min pour rester éveillé.

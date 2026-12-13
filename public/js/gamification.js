@@ -2,6 +2,7 @@
 
 import { cleJour, plusJours, debutSemaine, fmt, signe } from './ui.js';
 import { sur20, bilan, periodeCourante, tendance } from './calculs.js';
+import { bilanControles, detecterControles, preparation, joursRestants, nomControle } from './controles.js';
 
 const actifs = (perso, nom) => (perso?.[nom] || []).filter((e) => !e.supprime);
 
@@ -28,6 +29,8 @@ export function calculerXP(pronote, perso) {
   xp += actifs(perso, 'seances').reduce((a, s) => a + Math.min(30, Math.round((s.duree || 0) / 5)), 0);
   xp += actifs(perso, 'sessionsFiches').reduce((a, s) => a + (s.nb || 0), 0);
   xp += actifs(perso, 'taches').filter((t) => t.fait).length * 5;
+  // Contrôles : arriver préparé rapporte gros (et encore plus pour un bac blanc).
+  for (const c of actifs(perso, 'controles')) if (preparation(perso, c).pret) xp += c.type === 'bac' ? 100 : 40;
   return { xp, ...niveauDe(xp) };
 }
 
@@ -112,6 +115,10 @@ export const BADGES = [
   { id: 'sport-semaine', emoji: '💪', titre: 'Semaine sportive', desc: 'Objectif sport de la semaine atteint', test: (c) => c.serieSport >= 1 },
   { id: 'sport-4', emoji: '🥇', titre: 'Athlète', desc: '4 semaines d’objectif sport d’affilée', test: (c) => c.serieSport >= 4 },
   { id: 'taches-10', emoji: '📝', titre: 'Organisé', desc: '10 tâches cochées', test: (c) => c.nbTaches >= 10 },
+  { id: 'controle-planifie', emoji: '🗓️', titre: 'Stratège', desc: 'Planifier ses révisions avant un contrôle', test: (c) => c.nbControlesPlanifies >= 1 },
+  { id: 'controle-1', emoji: '🎯', titre: 'Préparé', desc: 'Être prêt pour un contrôle (jauge pleine)', test: (c) => c.nbControlesPrepares >= 1 },
+  { id: 'controle-5', emoji: '🛡️', titre: 'Jamais pris au dépourvu', desc: '5 contrôles bien préparés', test: (c) => c.nbControlesPrepares >= 5 },
+  { id: 'bac-blanc', emoji: '🎓', titre: 'Bac blanc maîtrisé', desc: 'Être prêt pour un bac blanc', test: (c) => c.bacPrepare },
 ];
 
 export function contexte(pronote, perso, reglages) {
@@ -120,7 +127,11 @@ export function contexte(pronote, perso, reglages) {
   const t = p ? tendance(pronote, p.id) : null;
   const ser = series(pronote, perso, reglages);
   const rec = records(pronote);
+  const ctl = bilanControles(perso);
   return {
+    nbControlesPrepares: ctl.prepares,
+    nbControlesPlanifies: ctl.planifies,
+    bacPrepare: ctl.bacPrepare,
     nbNotes: (pronote?.notes || []).filter((n) => n.valeur != null).length,
     meilleureNote: rec.meilleureNote ?? 0,
     moyenne: b?.generale ?? 0,
@@ -148,6 +159,18 @@ export function motivation(pronote, perso, reglages) {
   const b = bilan(pronote, p.id);
   const ser = series(pronote, perso, reglages);
   const messages = [];
+  // Un contrôle très proche passe avant tout le reste.
+  const proche = detecterControles(pronote, perso).find((c) => joursRestants(c.date) <= 2);
+  if (proche) {
+    const prep = preparation(perso, proche);
+    const j = joursRestants(proche.date);
+    const quand = j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : 'dans 2 jours';
+    const nom = nomControle(proche);
+    if (j === 0) return prep.pret ? `🎯 ${nom} aujourd’hui : tu as bien révisé, tu es prêt. Confiance !` : `📝 ${nom} aujourd’hui : respire, relis tes fiches, tu vas assurer 💪`;
+    return prep.pret
+      ? `🎯 ${nom} ${quand} : tu as bien révisé, tu es prêt. Confiance !`
+      : `📝 ${nom} ${quand} : encore ${prep.objectif - prep.minutes} min de révision pour être prêt. Un Pomodoro ? 🍅`;
+  }
   if (t && t.delta > 0.15) messages.push(`Tu es en progrès par rapport à ${t.reference} 🚀 Continue sur cette lancée !`);
   if (t && t.delta < -0.15) messages.push(`Petite baisse par rapport à ${t.reference} : rien de grave, une bonne note et c’est reparti 💪`);
   if (ser.bonnesNotes >= 3) messages.push(`${ser.bonnesNotes} bonnes notes d’affilée 🔥 Ne lâche rien !`);

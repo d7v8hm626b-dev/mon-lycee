@@ -327,6 +327,40 @@ function base64VersOctets(base64) {
   return Uint8Array.from([...brut].map((c) => c.charCodeAt(0)));
 }
 
+let abonnementConnu; // pour redessiner tout de suite (sans clignotement) quand un réglage change
+
+function interrupteur(titre, sous, coche, surChangement, suite = null) {
+  return h('div', {},
+    h('label', { class: 'interrupteur ligne' },
+      h('span', { class: 'flex-1' }, h('div', { class: 'titre' }, titre), sous ? h('div', { class: 'sous' }, sous) : null),
+      h('input', { type: 'checkbox', checked: coche, onchange: (e) => surChangement(e.target.checked) }),
+    ),
+    coche && suite ? suite : null,
+  );
+}
+
+function choixNotif(options, valeur, cle) {
+  return h('div', { class: 'segment', style: { margin: '2px 0 10px' } }, options.map(([v, nom]) => h('button', {
+    class: valeur === v ? 'actif' : '', onclick: () => store.changerReglages({ notifs: { [cle]: v } }),
+  }, nom)));
+}
+
+function preferencesNotifs() {
+  const n = store.reglages().notifs;
+  const changer = (cle) => (v) => store.changerReglages({ notifs: { [cle]: v } });
+  return h('div', { style: { marginTop: '14px' } },
+    h('div', { class: 'petit gras texte-2', style: { margin: '0 2px 4px' } }, 'Ce que tu reçois'),
+    interrupteur('📬 Nouvelles notes', '« Nouvelle note en Droit-éco : 16/20 🔥 »', n.notes, changer('notes')),
+    interrupteur('📍 Prochain cours', 'Matière, heure et salle, juste avant le cours', n.cours, changer('cours'),
+      choixNotif([[5, '5 min avant'], [10, '10 min avant'], [15, '15 min avant']], n.avance, 'avance')),
+    interrupteur('☀️ Résumé du matin', 'Tes horaires, ton 1er cours, les contrôles du jour', n.matin, changer('matin'),
+      choixNotif([['06:30', '6 h 30'], ['07:00', '7 h'], ['07:30', '7 h 30']], n.heureMatin, 'heureMatin')),
+    interrupteur('🔄 Changements d’emploi du temps', 'Cours annulé, prof absent, changement de salle…', n.changements, changer('changements')),
+    interrupteur('📝 Rappels de contrôles', '3 jours avant et la veille au soir, selon ta préparation', n.controles, changer('controles')),
+    interrupteur('🚀 Boosts surprise', 'De temps en temps, quand ta soirée est libre : « Allez, 25 min ce soir ? »', n.boost, changer('boost')),
+  );
+}
+
 function carteNotifications() {
   const zone = h('div', {});
   const estIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -345,6 +379,7 @@ function carteNotifications() {
       const abonnement = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64VersOctets(cle) });
       await store.requete('POST', '/api/push/abonner', { abonnement: abonnement.toJSON(), appareil: estIOS ? 'iPhone' : 'Ordinateur' });
       await store.requete('POST', '/api/push/test');
+      abonnementConnu = abonnement;
       toast('🔔 Notifications activées ! Tu devrais en recevoir une de test.', 4000);
       confettis(40);
     } catch (e) {
@@ -368,13 +403,19 @@ function carteNotifications() {
     if (Notification.permission === 'denied') {
       return remplir(zone, h('p', { class: 'petit texte-2' }, 'Les notifications sont bloquées. Sur iPhone : Réglages → Notifications → Mon lycée → Autoriser les notifications.'));
     }
+    if (abonnementConnu !== undefined) rendre(abonnementConnu);
     let abonnement = null;
     try {
       abonnement = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
     } catch {}
+    if (abonnementConnu === undefined || Boolean(abonnementConnu) !== Boolean(abonnement)) rendre(abonnement);
+    abonnementConnu = abonnement;
+  }
+
+  function rendre(abonnement) {
     if (abonnement) {
       return remplir(zone,
-        h('div', { class: 'ligne' }, h('span', { class: 'pastille', style: { '--couleur': 'var(--vert)' } }), h('div', { class: 'flex-1' }, h('div', { class: 'titre' }, 'Activées sur cet appareil'), h('div', { class: 'sous' }, 'Tu seras prévenu à chaque nouvelle note.'))),
+        h('div', { class: 'ligne' }, h('span', { class: 'pastille', style: { '--couleur': 'var(--vert)' } }), h('div', { class: 'flex-1' }, h('div', { class: 'titre' }, 'Activées sur cet appareil'), h('div', { class: 'sous' }, 'Même quand l’appli est fermée.'))),
         h('div', { class: 'deux-colonnes', style: { marginTop: '10px' } },
           h('button', {
             class: 'bouton secondaire',
@@ -388,15 +429,17 @@ function carteNotifications() {
             onclick: async () => {
               await store.requete('POST', '/api/push/desabonner', { endpoint: abonnement.endpoint }).catch(() => {});
               await abonnement.unsubscribe().catch(() => {});
+              abonnementConnu = null;
               toast('Notifications désactivées sur cet appareil');
               dessiner();
             },
           }, 'Désactiver'),
         ),
+        preferencesNotifs(),
       );
     }
     return remplir(zone,
-      h('p', { class: 'petit texte-2', style: { marginBottom: '10px' } }, 'Reçois une alerte dès qu’une nouvelle note arrive sur Pronote, par exemple « Nouvelle note en Droit : 16/20 📈 ».'),
+      h('p', { class: 'petit texte-2', style: { marginBottom: '10px' } }, 'Reçois tes nouvelles notes (« Nouvelle note en Droit : 16/20 🔥 »), ton prochain cours avec la salle, les cours annulés et des rappels avant tes contrôles.'),
       h('button', { class: 'bouton plein', onclick: activer }, icone('cloche'), 'Activer les notifications'),
     );
   }

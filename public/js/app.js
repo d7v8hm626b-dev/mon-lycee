@@ -11,6 +11,7 @@ import * as revisions from './vues/revisions.js';
 import * as sport from './vues/sport.js';
 import * as reglages from './vues/reglages.js';
 import { etatBadges } from './gamification.js';
+import { controlesAMemoriser } from './controles.js';
 import { minuteur, formatChrono } from './minuteur.js';
 
 const VUES = { accueil, notes, agenda, revisions, sport, reglages };
@@ -143,8 +144,23 @@ function dessinerMiniMinuteur(vue) {
 // ---------------------------------------------------------------------
 // Badges débloqués
 // ---------------------------------------------------------------------
+function memoriserControles() {
+  const changements = controlesAMemoriser(store.pronote, store.perso);
+  if (!changements.length) return;
+  store.modifierPerso((p) => {
+    const maintenant = Date.now();
+    const parId = new Map((p.controles || []).map((c) => [c.id, c]));
+    for (const ch of changements) {
+      const ancien = parId.get(ch.id);
+      parId.set(ch.id, ch.supprime ? { id: ch.id, supprime: true, maj: maintenant } : { ...(ancien && !ancien.supprime ? ancien : { cree: maintenant }), ...ch, maj: maintenant });
+    }
+    p.controles = [...parId.values()];
+  });
+}
+
 function verifierBadges() {
   if (!store.pronote) return;
+  memoriserControles();
   const obtenus = etatBadges(store.pronote, store.perso, store.reglages()).filter((b) => b.obtenu);
   const connus = new Set(store.liste('badges').map((b) => b.id));
   const nouveaux = obtenus.filter((b) => !connus.has(b.id));

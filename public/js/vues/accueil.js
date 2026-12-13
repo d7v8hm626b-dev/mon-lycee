@@ -6,6 +6,8 @@ import { bilan, periodeCourante, periodesUtiles, tendance, sur20 } from '../calc
 import { infoMatiere, logoMatiere, tuileEmoji } from '../matieres.js';
 import { calculerXP, series, records, etatBadges, motivation } from '../gamification.js';
 import { occurrencesDuJour, devoirsAVenir, basculerFait } from '../agenda-donnees.js';
+import { detecterControles, joursRestants } from '../controles.js';
+import { carteControle } from './revisions.js';
 
 let periodeChoisie = null;
 
@@ -94,6 +96,15 @@ function actionsRapides(i, naviguer) {
     bouton('🃏', 'var(--accent-doux)', 'Fiches', '#/revisions/fiches', aReviser || null),
     bouton('🗓️', 'var(--orange-doux)', 'Planifier', '#/agenda?ajouter=1'),
     bouton('👟', 'var(--vert-doux)', 'Sport', '#/sport?ajouter=1'),
+  );
+}
+
+function carteControles(i, naviguer) {
+  const proches = detecterControles(store.pronote, store.perso).filter((c) => joursRestants(c.date) <= 14);
+  if (!proches.length) return null;
+  return h('div', { class: 'carte anim', style: { '--i': i } },
+    h('div', { class: 'carte-titre' }, h('h2', {}, '📝 Prochains contrôles'), h('a', { class: 'lien', href: '#/revisions/controles' }, proches.length > 3 ? `Tout voir (${proches.length})` : 'Préparer')),
+    h('div', { class: 'pile-controles' }, proches.slice(0, 3).map((c) => carteControle(c, naviguer, { compact: true }))),
   );
 }
 
@@ -248,9 +259,10 @@ export function afficher(racine, { naviguer, boutonSynchro }) {
     ...bannieresEtat(),
     carteMoyenne(0),
     actionsRapides(1, naviguer),
-    carteJournee(2, naviguer),
-    carteDernieresNotes(3, naviguer),
-    carteNiveau(4),
+    carteControles(2, naviguer),
+    carteJournee(3, naviguer),
+    carteDernieresNotes(4, naviguer),
+    carteNiveau(5),
     store.pronote?.synchro?.derniere
       ? h('p', { class: 'centre texte-3 tres-petit' }, `Pronote mis à jour ${ilYa(store.pronote.synchro.derniere)}`)
       : null,
