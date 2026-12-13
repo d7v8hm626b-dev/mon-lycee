@@ -8,6 +8,7 @@ import {
 import { infoMatiere, logoMatiere } from '../matieres.js';
 import { courbe, anneau } from '../graphiques.js';
 import { ligneNote, bannieresEtat } from './accueil.js';
+import { vueCoach, ouvrirClasse } from './coach.js';
 
 const ONGLETS = [
   ['matieres', 'Matières'],
@@ -21,33 +22,6 @@ const ouvertes = new Set();
 let matiereCourbe = null;
 const simu = { matiere: null, note: 14, coef: 1, mode: 'matiere', cible: 12, matiereCible: null, coefCible: 1 };
 
-export const FORMATIONS = [
-  {
-    id: 'ect', nom: 'Prépa ECT', emoji: '🎓', desc: 'Prépa économique et commerciale, voie technologique',
-    conseil: 'La régularité compte beaucoup, avec les maths, le droit-éco, le management et les deux langues.',
-    matieres: { maths: 3, droit: 3, management: 3, anglais: 2, lv2: 2, philo: 2, hg: 1 },
-  },
-  {
-    id: 'gea', nom: 'BUT GEA', emoji: '📊', desc: 'Gestion des entreprises et des administrations',
-    conseil: 'Le management et la gestion, les maths, l’expression écrite et l’anglais sont regardés de près.',
-    matieres: { management: 3, maths: 2, droit: 2, rh: 2, anglais: 2, philo: 1 },
-  },
-  {
-    id: 'eco', nom: 'Licence Éco-Gestion', emoji: '📈', desc: 'Économie et gestion à l’université',
-    conseil: 'Les maths sont très importantes, avec l’économie, l’anglais et la méthode de travail.',
-    matieres: { maths: 3, droit: 2, management: 2, anglais: 2, philo: 1, hg: 1 },
-  },
-  {
-    id: 'aes', nom: 'Licence AES', emoji: '🏛️', desc: 'Administration économique et sociale',
-    conseil: 'Le droit-éco, l’histoire-géo, l’expression écrite (philo) et l’anglais comptent beaucoup.',
-    matieres: { droit: 3, hg: 2, philo: 2, anglais: 2, management: 1, maths: 1 },
-  },
-  {
-    id: 'droit', nom: 'Licence de Droit', emoji: '⚖️', desc: 'Droit à l’université',
-    conseil: 'L’expression écrite et l’argumentation (philo), le droit-éco et l’histoire-géo sont essentiels.',
-    matieres: { philo: 3, droit: 3, hg: 2, anglais: 2, emc: 1, francais: 2 },
-  },
-];
 
 function choisirPeriode(periodes, avecAnnee = false) {
   const ids = periodes.map((p) => p.id);
@@ -115,7 +89,7 @@ function resumePeriode(b) {
     h('span', { class: 'libelle' }, x),
   )));
 
-  const tuile = (emoji, titre, valeur, sous, couleur) => h('div', { class: 'tuile-stat' },
+  const tuile = (emoji, titre, valeur, sous, couleur, action) => h(action ? 'button' : 'div', { class: `tuile-stat ${action ? 'cliquable' : ''}`, onclick: action || null },
     h('div', { class: 'tete' }, h('span', {}, emoji), titre),
     h('div', { class: 'valeur', style: { color: couleur || 'var(--texte)' } }, valeur),
     h('div', { class: 'sous tronque' }, sous),
@@ -137,7 +111,7 @@ function resumePeriode(b) {
     h('div', { class: 'tuiles-stats' },
       meilleure ? tuile('🏆', 'Point fort', fmt(meilleure.moi, 1), infoMatiere(meilleure.matiere).nom, 'var(--vert)') : null,
       faible ? tuile('🎯', 'À booster', fmt(faible.moi, 1), infoMatiere(faible.matiere).nom, faible.moi < 10 ? 'var(--rouge)' : 'var(--orange)') : null,
-      avecClasse ? tuile('👥', 'Vs classe', `${devant}/${avecClasse}`, 'matières devant', 'var(--accent-texte)') : null,
+      avecClasse ? tuile('👥', 'Vs classe', `${devant}/${avecClasse}`, b.periodeId !== 'annee' ? 'matières devant · ta place ›' : 'matières devant', 'var(--accent-texte)', b.periodeId !== 'annee' ? () => ouvrirClasse(b.periodeId) : null) : null,
     ),
     notes.length ? h('div', { style: { marginTop: '16px' } },
       h('div', { class: 'petit gras texte-2', style: { marginBottom: '8px' } }, 'Répartition de tes notes'),
@@ -382,103 +356,6 @@ function vueSimulateur() {
 }
 
 // ---------------------------------------------------------------------
-// Coach Parcoursup
-// ---------------------------------------------------------------------
-function vueCoach() {
-  const pronote = store.pronote;
-  const reglages = store.reglages();
-  const periodes = periodesUtiles(pronote).filter((p) => (pronote.moyennes?.[p.id]?.notes || []).length);
-  const moyennes = moyennesParParent(pronote, periodes.map((p) => p.id));
-  const parCle = new Map();
-  for (const [parent, moy] of moyennes) {
-    const info = infoMatiere(parent);
-    if (!parCle.has(info.cle)) parCle.set(info.cle, { info, moy });
-  }
-
-  const cartes = FORMATIONS.map((f, i) => {
-    const objectif = reglages.objectifs[f.id] ?? 12;
-    let somme = 0;
-    let poids = 0;
-    const cles = Object.entries(f.matieres).filter(([cle]) => parCle.has(cle));
-    for (const [cle, w] of cles) {
-      somme += parCle.get(cle).moy * w;
-      poids += w;
-    }
-    const score = poids ? somme / poids : null;
-    const ecart = score != null ? score - objectif : null;
-    const couleur = ecart == null ? 'var(--texte-3)' : ecart >= 0 ? 'var(--vert)' : ecart > -1 ? 'var(--orange)' : 'var(--rouge)';
-    const statut = ecart == null ? '' : ecart >= 0 ? 'Objectif atteint ✅' : ecart > -1 ? `Tout proche : ${signe(ecart)}` : `À travailler : ${signe(ecart)}`;
-    return h('div', { class: 'carte anim', style: { '--i': i + 1 } },
-      h('div', { class: 'formation' },
-        anneau({
-          valeur: score ?? 0, max: Math.max(objectif, 0.1), taille: 84, epaisseur: 9, couleur,
-          contenu: h('div', {}, h('div', { style: { fontSize: '19px', fontWeight: '850' } }, fmt(score, 1)), h('div', { class: 'tres-petit texte-3' }, `/ ${fmt(objectif)}`)),
-        }),
-        h('div', { class: 'infos' },
-          h('h3', {}, `${f.emoji} ${f.nom}`),
-          h('div', { class: 'petit texte-2' }, f.desc),
-          h('div', { class: 'petit gras', style: { color: couleur, marginTop: '4px' } }, statut),
-          h('div', { class: 'reglage-objectif' },
-            h('span', { class: 'petit texte-2' }, 'Mon objectif'),
-            h('button', { 'aria-label': 'Baisser l’objectif', onclick: () => store.changerReglages({ objectifs: { [f.id]: Math.max(8, objectif - 0.5) } }) }, '−'),
-            h('span', { class: 'val' }, fmt(objectif)),
-            h('button', { 'aria-label': 'Monter l’objectif', onclick: () => store.changerReglages({ objectifs: { [f.id]: Math.min(20, objectif + 0.5) } }) }, '+'),
-          ),
-        ),
-      ),
-      h('div', { class: 'matieres-cles' }, Object.entries(f.matieres).sort((a, b) => b[1] - a[1]).map(([cle, w]) => {
-        const d = parCle.get(cle);
-        if (!d) return null;
-        return h('span', { class: 'etiquette-mini' }, h('span', { class: 'pastille', style: { '--couleur': d.info.couleur, width: '8px', height: '8px' } }), ` ${d.info.court} `, h('b', { class: d.moy >= objectif ? 'vert' : d.moy < objectif - 2 ? 'rouge' : 'orange' }, fmt(d.moy, 1)), w >= 3 ? ' ★' : '');
-      })),
-      h('p', { class: 'petit texte-2', style: { marginTop: '10px' } }, '💡 ', f.conseil),
-    );
-  });
-
-  // Matières à remonter en priorité : importantes pour tes formations + loin de tes objectifs.
-  const priorites = [];
-  for (const [cle, d] of parCle) {
-    let score = 0;
-    let nb = 0;
-    let objMax = 0;
-    for (const f of FORMATIONS) {
-      const w = f.matieres[cle];
-      if (!w) continue;
-      nb += 1;
-      const obj = reglages.objectifs[f.id] ?? 12;
-      objMax = Math.max(objMax, obj);
-      score += w * Math.max(0, obj - d.moy);
-    }
-    if (['droit', 'management'].includes(cle)) score *= 1.3; // spécialités STMG : gros coefficients
-    if (score > 0) priorites.push({ ...d, score, nb, ecart: objMax - d.moy, specialite: ['droit', 'management'].includes(cle) });
-  }
-  priorites.sort((a, b) => b.score - a.score);
-
-  const cartePriorites = h('div', { class: 'carte anim', style: { '--i': 0 } },
-    h('div', { class: 'carte-titre' }, h('h2', {}, '🚀 À remonter en priorité')),
-    priorites.length
-      ? h('div', { class: 'liste' }, priorites.slice(0, 4).map((p, k) => h('div', { class: 'ligne' },
-        logoMatiere(p.info),
-        h('div', { class: 'flex-1' },
-          h('div', { class: 'titre' }, `${k + 1}. ${p.info.nomParent}`, p.specialite ? h('span', { class: 'etiquette-mini', style: { marginLeft: '6px' } }, 'spécialité') : null),
-          h('div', { class: 'sous' }, `Compte pour ${p.nb} formation${p.nb > 1 ? 's' : ''} sur 5 · à ${fmt(p.ecart, 1)} pt${p.ecart >= 2 ? 's' : ''} de ton objectif le plus haut`),
-        ),
-        h('div', { class: `note-bulle ${classeNote(p.moy)}` }, fmt(p.moy, 1)),
-      )))
-      : h('p', { class: 'texte-2 petit' }, 'Toutes tes matières importantes sont au niveau de tes objectifs. Bravo 🎉'),
-  );
-
-  return h('div', {},
-    h('div', { class: 'banniere info' }, icone('info'), h('div', {},
-      h('b', {}, 'Objectifs indicatifs. '),
-      'Les valeurs de départ ne sont pas des seuils officiels d’admission : ajuste-les avec les infos des formations (portes ouvertes, fiches Parcoursup). Les formations regardent aussi tes appréciations, ta régularité et ton projet motivé.')),
-    h('p', { class: 'petit texte-2', style: { margin: '0 2px 12px' } }, `Calcul sur ${periodes.map((p) => p.nom).join(' + ') || 'aucune période'} · ★ = matière très importante pour la formation.`),
-    cartePriorites,
-    cartes,
-  );
-}
-
-// ---------------------------------------------------------------------
 export function afficher(racine, { params, naviguer, boutonSynchro }) {
   const onglet = ONGLETS.some(([id]) => id === params[0]) ? params[0] : 'matieres';
   const pronote = store.pronote;
@@ -493,7 +370,7 @@ export function afficher(racine, { params, naviguer, boutonSynchro }) {
   else if (onglet === 'simulateur') {
     if (periodeId === 'annee') periodeId = periodeCourante(pronote)?.id;
     contenu = h('div', {}, pucesPeriodes(periodes), vueSimulateur());
-  } else contenu = vueCoach();
+  } else contenu = vueCoach(naviguer);
 
   remplir(racine, h('header', { class: 'entete' }, h('h1', {}, 'Notes'), boutonSynchro()),
     ...bannieresEtat(),

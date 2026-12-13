@@ -680,3 +680,66 @@ a { color: var(--accent-texte); }
 .actions-controle { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .actions-controle .bouton { flex: 1 1 auto; }
 @media (prefers-reduced-motion: reduce) { .compte-rebours.urgent { animation: none; } }
+
+/* ---------- Coach Parcoursup ---------- */
+.tuile-stat.cliquable { text-align: left; width: 100%; cursor: pointer; transition: transform .15s ease; }
+.tuile-stat.cliquable:active { transform: scale(.97); }
+.ligne-dossier {
+  display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px;
+  padding: 12px 14px; border-radius: 16px; background: var(--accent-doux); font-weight: 650;
+}
+.ligne-dossier b { font-size: 22px; font-weight: 850; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--accent-texte); }
+.ligne-classe {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-top: 10px;
+  padding: 12px 14px; border-radius: 16px; background: var(--surface-2);
+}
+.ligne-classe .lien { color: var(--accent-texte); font-size: 14px; }
+.liste-formations { display: flex; flex-direction: column; gap: 8px; }
+.formation-ligne { border-radius: 16px; background: var(--surface-2); overflow: hidden; }
+.formation-ligne.ouverte { box-shadow: 0 0 0 2px var(--accent-doux); }
+.formation-tete { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; }
+.formation-emoji {
+  flex-shrink: 0; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+  font-size: 22px; background: var(--surface);
+}
+.verdict {
+  flex-shrink: 0; font-size: 11.5px; font-weight: 800; padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+  color: var(--couleur); background: color-mix(in srgb, var(--couleur) 14%, transparent);
+}
+.jauge-formation { position: relative; height: 8px; border-radius: 99px; background: var(--surface-3); margin-top: 9px; }
+.jauge-formation .zone { position: absolute; top: 0; bottom: 0; }
+.jauge-formation .zone.ambitieux, .puce-legende.ambitieux { background: color-mix(in srgb, var(--orange) 45%, transparent); }
+.jauge-formation .zone.realiste, .puce-legende.realiste { background: color-mix(in srgb, var(--vert) 45%, transparent); }
+.jauge-formation .zone.sur, .puce-legende.sur { background: var(--vert); border-radius: 0 99px 99px 0; }
+.jauge-formation .curseur {
+  position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 3px;
+  background: var(--texte); box-shadow: 0 0 0 2px var(--surface-2);
+}
+.formation-detail { padding: 0 14px 14px; }
+.formation-detail p { margin: 0 0 6px; }
+.conseil-cle {
+  font-size: 14px; font-weight: 650; padding: 10px 12px; border-radius: 12px; margin: 8px 0 4px;
+  background: var(--surface); border: 1px solid var(--bord);
+}
+.reperes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--texte-2); display: grid; gap: 4px; }
+.legende-jauge { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; align-items: center; }
+.legende-jauge span { display: inline-flex; align-items: center; gap: 5px; }
+.puce-legende { display: inline-block; width: 14px; height: 8px; border-radius: 4px; }
+.puce-legende.etendue { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.appreciation-generale { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin-bottom: 8px; font-size: 14px; }
+.barre-classe { position: relative; height: 10px; border-radius: 99px; background: var(--surface-3); margin: 8px 0 4px; }
+.barre-classe .etendue { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.barre-classe .repere-classe { position: absolute; top: -3px; width: 2px; height: 16px; margin-left: -1px; background: var(--texte-2); border-radius: 2px; }
+.barre-classe .point-moi {
+  position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  border: 2px solid var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+}
+.barre-classe .point-moi.devant { background: var(--vert); }
+.barre-classe .point-moi.derriere { background: var(--orange); }
+.ligne-classe-matiere { padding: 10px 0; border-bottom: 1px solid var(--bord); }
+.ligne-classe-matiere:last-child { border-bottom: none; }
+.classe-heros { padding: 18px; border-radius: 20px; }
+.classe-heros .grosse-moyenne { font-size: 48px; }
+.grille-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.champ-note { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 650; color: var(--texte-2); }
+.champ-note input { text-align: center; font-size: 17px; font-weight: 750; padding: 10px; }
