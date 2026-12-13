@@ -1,0 +1,10 @@
+# Secrets et données personnelles : ne JAMAIS les mettre sur GitHub
+config-locale.json
+session-secrete.json
+donnees/
+donnees-demo/
+*.illisible-*
+.env
+
+# Fichiers installés automatiquement
+node_modules/

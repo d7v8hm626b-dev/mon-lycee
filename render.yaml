@@ -1,0 +1,24 @@
+# Mise en ligne sur Render (offre gratuite).
+# Render lit ce fichier tout seul quand tu crées un "Blueprint" à partir de ce dépôt GitHub.
+services:
+  - type: web
+    name: mon-lycee
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: node serveur.js
+    healthCheckPath: /api/etat
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Clé de chiffrement de tes données : Render la crée tout seul (ne la change jamais).
+      - key: SECRET_KEY
+        generateValue: true
+      # Ton code pour ouvrir l'appli (6 chiffres ou plus) : Render te le demandera.
+      - key: CODE_APPLI
+        sync: false
+      # Adresse de la base de données Neon : Render te la demandera.
+      - key: DATABASE_URL
+        sync: false

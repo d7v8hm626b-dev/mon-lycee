@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="sombre">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mon lycée</title>
+  <meta name="description" content="Mes notes, mon agenda, mes révisions et mon sport.">
+  <meta name="theme-color" content="#0B0C12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4F5FB" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mon lycée">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icones/icone-192.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="degrade-jauge" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#7c6cff"/>
+        <stop offset="55%" stop-color="#a463f2"/>
+        <stop offset="100%" stop-color="#f06bb8"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  <div id="ecran" class="ecran-chargement">
+    <div class="logo-chargement" aria-hidden="true"></div>
+    <p class="texte-2">Chargement…</p>
+  </div>
+  <noscript>Cette appli a besoin de JavaScript.</noscript>
+</body>
+</html>

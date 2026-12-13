@@ -1,0 +1,39 @@
+MON LYCÉE — notes Pronote, agenda, révisions, sport
+====================================================
+
+LANCER L'APPLI SUR TON PC
+-------------------------
+1. Ouvre PowerShell (touche Windows, tape "powershell", Entrée).
+2. Tape :   cd $HOME\Documents\mes-notes
+3. Tape :   node serveur.js
+4. Ton navigateur s'ouvre tout seul sur http://localhost:3000
+   (sinon, ouvre cette adresse toi-même).
+5. Laisse la fenêtre PowerShell ouverte tant que tu utilises l'appli.
+   Pour arrêter : Ctrl + C dans PowerShell.
+
+LA PREMIÈRE FOIS
+----------------
+- L'appli te demande de choisir un code (6 chiffres ou plus). Retiens-le bien.
+- Ta session Pronote du test est reprise automatiquement, puis gardée CHIFFRÉE
+  dans le dossier "donnees". Le fichier session-secrete.json est alors effacé.
+
+SI PRONOTE SE DÉCONNECTE
+------------------------
+Dans l'appli : Réglages → Pronote → "Relier à nouveau (QR code)".
+Tu choisis une capture du QR code Pronote et tu tapes ton code à 4 chiffres.
+
+À NE JAMAIS PARTAGER (ni sur GitHub, ni à personne)
+---------------------------------------------------
+- config-locale.json   (ta clé de chiffrement et ton code)
+- le dossier "donnees" (tes données chiffrées)
+- session-secrete.json (s'il existe encore)
+
+ESSAYER SANS PRONOTE
+--------------------
+node serveur.js --demo    → un faux Pronote avec de fausses notes, pour tester.
+
+EN LIGNE (pour l'iPhone)
+------------------------
+Voir README.md : l'appli tourne sur Render (gratuit) avec une base Neon (gratuite).
+Sur l'iPhone : ouvre l'adresse de ton appli dans Safari → Partager → « Sur l'écran
+d'accueil ». Puis, dans l'appli : Réglages → Notifications → Activer.
