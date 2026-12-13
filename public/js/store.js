@@ -7,7 +7,7 @@ const CLE_CACHE = 'mon-lycee:cache:v1';
 
 export const REGLAGES_DEFAUT = {
   theme: 'auto',
-  pomodoro: { travail: 25, pause: 5, longue: 15, cycles: 4, son: true },
+  pomodoro: { travail: 25, pause: 5, longue: 15, cycles: 4, son: true, objectifJour: 50 },
   sport: { objectifMinutes: 180 },
   objectifs: { ect: 14, gea: 12, eco: 12, aes: 11.5, droit: 13 },
   formations: ['ect', 'd2', 'gea', 'eco', 'aes', 'droit'],

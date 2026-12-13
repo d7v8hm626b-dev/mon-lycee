@@ -4,7 +4,9 @@
 import { h, remplir, majuscule, cocherAnime, icone, cleJour, dateDeCle, plusJours, debutSemaine, jourLong, jourCourt, jourSemaine, heure, feuille, confirmer, toast, videEtat } from '../ui.js';
 import { store } from '../store.js';
 import { infoMatiere, listeMatieres, logoMatiere, COULEURS_PERSO } from '../matieres.js';
-import { CATEGORIES, AIDE_TACHE, occurrencesDuJour, devoirsDuJour, basculerFait } from '../agenda-donnees.js';
+import { CATEGORIES, AIDE_TACHE, occurrencesDuJour, devoirsDuJour, devoirsAVenir, basculerFait } from '../agenda-donnees.js';
+import { typeControle } from '../controles.js';
+import { devinerSport } from '../sport-donnees.js';
 import { minuteur } from '../minuteur.js';
 
 const HAUTEUR_HEURE = 58;
@@ -17,10 +19,10 @@ function pad(n) {
 // ---------------------------------------------------------------------
 // Formulaire : ajouter / modifier un événement
 // ---------------------------------------------------------------------
-export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDebut = null, categorie = null, matiere = null, titre = '' } = {}) {
+export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDebut = null, categorie = null, matiere = null, titre = '', type = 'evenement' } = {}) {
   const e = evenement || {};
   const etat = {
-    type: 'evenement',
+    type: evenement ? 'evenement' : type,
     categorie: e.categorie || categorie || 'revision',
     titre: e.titre ?? titre,
     matiere: e.matiere ?? matiere ?? '',
@@ -167,7 +169,7 @@ function ouvrirDetail(o, naviguer) {
           fermer();
           if (o.fait) return toast('Déjà comptée 💪');
           const duree = Math.round((o.fin - o.debut) / 60000);
-          store.ajouter('seances', { date: o.cle, type: 'autre', titre: o.titre, duree, intensite: 'moyenne' });
+          store.ajouter('seances', { date: o.cle, type: devinerSport(`${o.titre} ${e.lieu || ''}`), titre: o.titre, duree, intensite: 'moyenne' });
           store.modifier('evenements', e.id, { faits: [...(e.faits || []), o.cle] });
           toast(`💪 Séance comptée (${duree} min)`);
         },
@@ -266,7 +268,88 @@ function chronologie(occurrences, cle, naviguer) {
 }
 
 // ---------------------------------------------------------------------
-export function afficher(racine, { requete, naviguer, boutonSynchro, changement }) {
+// ---------------------------------------------------------------------
+// 📚 Devoirs : tout ce qu'il y a à faire, du plus urgent au plus lointain
+// ---------------------------------------------------------------------
+let voirFaits = false;
+
+function carteDevoir(d, naviguer, auj) {
+  const info = d.matiere ? infoMatiere(d.matiere) : null;
+  const test = d.source === 'pronote' ? typeControle(d.description) : null;
+  return h('div', { class: `devoir-carte ${d.fait ? 'fait' : ''}`, style: { '--couleur': info ? info.couleur : 'var(--accent)' } },
+    h('button', {
+      class: `case grande ${d.fait ? 'cochee' : ''}`,
+      'aria-label': d.fait ? 'Pas encore fait' : 'Fait',
+      onclick: (e) => cocherAnime(e.currentTarget, e.currentTarget.closest('.devoir-carte'), () => basculerFait(d), { retirer: !voirFaits }),
+    }, icone('coche', { epaisseur: '3' })),
+    h('div', { class: 'flex-1', style: { minWidth: 0 } },
+      h('div', { class: 'ligne-flex', style: { gap: '8px', flexWrap: 'wrap' } },
+        info && d.source === 'pronote' ? logoMatiere(info, 'petit') : h('span', { class: 'emoji-tache' }, '✅'),
+        h('span', { class: 'gras' }, d.source === 'pronote' ? info.nom : d.titre),
+        test ? h('button', { class: 'pastille-controle', onclick: () => naviguer('#/revisions/controles') }, `📝 ${test.nom}`) : null,
+      ),
+      d.description ? h('div', { class: 'description-devoir' }, d.description) : null,
+      !d.fait && d.source === 'pronote' && info ? h('button', {
+        class: 'lien-pomodoro',
+        onclick: () => { minuteur.choisirMatiere(info.parent); naviguer('#/revisions/pomodoro'); },
+      }, `🍅 Travailler ${d.pourLe === auj ? 'maintenant' : 'dessus'} (25 min)`) : null,
+    ),
+  );
+}
+
+function vueDevoirs(naviguer) {
+  const auj = cleJour();
+  const demain = cleJour(plusJours(new Date(), 1));
+  const aFaire = devoirsAVenir(28);
+  const faits = [];
+  for (let i = 0; i <= 28; i++) {
+    const cle = cleJour(plusJours(new Date(), i));
+    for (const d of devoirsDuJour(cle)) if (d.fait) faits.push({ ...d, pourLe: cle });
+  }
+  const groupes = new Map();
+  for (const d of voirFaits ? [...aFaire, ...faits].sort((x, y) => (x.pourLe < y.pourLe ? -1 : x.pourLe > y.pourLe ? 1 : 0)) : aFaire) {
+    if (!groupes.has(d.pourLe)) groupes.set(d.pourLe, []);
+    groupes.get(d.pourLe).push(d);
+  }
+  const pourDemain = aFaire.filter((d) => d.pourLe <= demain).length;
+  const libelle = (cle) => (cle === auj ? 'Pour aujourd’hui' : cle === demain ? 'Pour demain' : `Pour ${jourLong(cle)}`);
+  const urgence = (cle) => (cle <= demain ? 'urgent' : cle <= cleJour(plusJours(new Date(), 3)) ? 'bientot' : '');
+  return h('div', {},
+    h('div', { class: 'carte anim resume-devoirs' },
+      h('div', { class: 'ligne-flex', style: { gap: '14px' } },
+        h('div', { class: 'gros-compteur' }, String(aFaire.length)),
+        h('div', { class: 'flex-1' },
+          h('div', { class: 'gras' }, aFaire.length ? `devoir${aFaire.length > 1 ? 's' : ''} à faire` : 'Tout est fait 🎉'),
+          h('div', { class: 'petit texte-2' }, pourDemain ? `dont ${pourDemain} pour demain (ou aujourd’hui)` : aFaire.length ? 'Rien pour demain, tu es en avance 👌' : 'Profites-en pour avancer tes révisions.'),
+        ),
+        h('button', { class: 'bouton petit secondaire', onclick: () => ouvrirFormulaire({ jour: demain, type: 'tache' }) }, '➕ Tâche'),
+      ),
+    ),
+    groupes.size
+      ? [...groupes].map(([cle, liste], i) => h('div', { class: 'anim', style: { '--i': Math.min(i + 1, 8) } },
+        h('div', { class: `titre-groupe ${urgence(cle)}` }, majuscule(libelle(cle)), h('span', {}, `${liste.filter((d) => !d.fait).length} à faire`)),
+        liste.map((d) => carteDevoir(d, naviguer, auj)),
+      ))
+      : h('div', { class: 'carte' }, videEtat('🏖️', 'Aucun devoir à faire', 'Rien dans Pronote pour les 4 prochaines semaines. Bien joué !')),
+    h('button', { class: 'bouton petit fantome', style: { width: '100%', marginTop: '4px' }, onclick: () => { voirFaits = !voirFaits; store.notifier(); } },
+      voirFaits ? 'Cacher les devoirs faits' : `Voir aussi les devoirs faits (${faits.length})`),
+  );
+}
+
+export function afficher(racine, { params = [], requete, naviguer, boutonSynchro, changement }) {
+  const vue = params[0] === 'devoirs' ? 'devoirs' : 'planning';
+  const nbAFaire = devoirsAVenir(28).length;
+  const choixVue = h('div', { class: 'segment' },
+    h('button', { class: vue === 'planning' ? 'actif' : '', onclick: () => naviguer('#/agenda') }, '🗓️ Planning'),
+    h('button', { class: vue === 'devoirs' ? 'actif' : '', onclick: () => naviguer('#/agenda/devoirs') }, '📚 Devoirs', nbAFaire ? h('span', { class: 'compteur-segment' }, String(nbAFaire)) : null),
+  );
+  if (vue === 'devoirs') {
+    remplir(racine, h('header', { class: 'entete' }, h('div', {}, h('h1', {}, 'Agenda'), h('div', { class: 'sous-titre' }, 'Devoirs Pronote et tes tâches')), boutonSynchro()),
+      choixVue,
+      vueDevoirs(naviguer),
+    );
+    return;
+  }
   if (changement && requete.get('ajouter') === '1') {
     history.replaceState(null, '', '#/agenda');
     setTimeout(() => ouvrirFormulaire({ jour: cleJour() }), 50);
@@ -300,6 +383,7 @@ export function afficher(racine, { requete, naviguer, boutonSynchro, changement 
         h('button', { class: 'bouton-icone', 'aria-label': 'Semaine suivante', onclick: () => { jourChoisi = cleJour(plusJours(dateDeCle(jourChoisi), 7)); store.notifier(); } }, icone('droite')),
       ),
     ),
+    choixVue,
     semaine,
     h('div', { class: 'ligne-flex entre', style: { margin: '4px 2px 12px' } },
       h('h2', { style: { fontSize: '20px' } }, jourChoisi === auj ? 'Aujourd’hui' : majuscule(jourLong(jourChoisi))),

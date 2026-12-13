@@ -138,7 +138,7 @@ function carteJournee(i, naviguer) {
       ))))
       : h('p', { class: 'texte-2 petit' }, 'Rien de prévu. Profites-en pour planifier une séance de révision 😉'),
     devoirs.length ? h('div', { style: { marginTop: '10px' } },
-      h('div', { class: 'petit gras texte-2', style: { marginBottom: '2px' } }, 'À faire bientôt'),
+      h('div', { class: 'ligne-flex entre', style: { marginBottom: '2px' } }, h('span', { class: 'petit gras texte-2' }, 'À faire bientôt'), h('a', { class: 'lien petit', href: '#/agenda/devoirs' }, 'Tous les devoirs')),
       devoirs.map((d) => h('div', { class: 'devoir' },
         h('button', { class: `case ${d.fait ? 'cochee' : ''}`, 'aria-label': 'Marquer comme fait', onclick: (e) => { e.stopPropagation(); cocherAnime(e.currentTarget, e.currentTarget.closest('.devoir'), () => basculerFait(d), { retirer: true }); } }, icone('coche', { epaisseur: '3' })),
         h('div', { class: 'flex-1' },
@@ -192,7 +192,7 @@ function carteDernieresNotes(i, naviguer) {
 
 function carteNiveau(i) {
   const reglages = store.reglages();
-  const { xp, niveau, depuis, pour } = calculerXP(store.pronote, store.perso);
+  const { xp, niveau, depuis, pour } = calculerXP(store.pronote, store.perso, reglages);
   const ser = series(store.pronote, store.perso, reglages);
   const rec = records(store.pronote);
   const badges = etatBadges(store.pronote, store.perso, reglages);

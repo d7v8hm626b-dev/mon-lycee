@@ -3,6 +3,7 @@
 import { cleJour, plusJours, debutSemaine, fmt, signe } from './ui.js';
 import { sur20, bilan, periodeCourante, tendance } from './calculs.js';
 import { bilanControles, detecterControles, preparation, joursRestants, nomControle } from './controles.js';
+import { bilanDefis, XP_DEFI } from './sport-donnees.js';
 
 const actifs = (perso, nom) => (perso?.[nom] || []).filter((e) => !e.supprime);
 
@@ -18,7 +19,7 @@ export function niveauDe(xp) {
   return { niveau, depuis: xp - seuil, pour: pas };
 }
 
-export function calculerXP(pronote, perso) {
+export function calculerXP(pronote, perso, reglages = null) {
   let xp = 0;
   for (const n of pronote?.notes || []) {
     const v = sur20(n);
@@ -31,6 +32,8 @@ export function calculerXP(pronote, perso) {
   xp += actifs(perso, 'taches').filter((t) => t.fait).length * 5;
   // Contrôles : arriver préparé rapporte gros (et encore plus pour un bac blanc).
   for (const c of actifs(perso, 'controles')) if (preparation(perso, c).pret) xp += c.type === 'bac' ? 100 : 40;
+  // Sport : chaque défi de la semaine relevé rapporte des XP.
+  xp += bilanDefis(perso, (reglages || perso?.reglages)?.sport?.objectifMinutes || 180).reussis * XP_DEFI;
   return { xp, ...niveauDe(xp) };
 }
 
@@ -114,6 +117,8 @@ export const BADGES = [
   { id: 'sport-1', emoji: '👟', titre: 'En mouvement', desc: 'Première séance de sport', test: (c) => c.nbSeances >= 1 },
   { id: 'sport-semaine', emoji: '💪', titre: 'Semaine sportive', desc: 'Objectif sport de la semaine atteint', test: (c) => c.serieSport >= 1 },
   { id: 'sport-4', emoji: '🥇', titre: 'Athlète', desc: '4 semaines d’objectif sport d’affilée', test: (c) => c.serieSport >= 4 },
+  { id: 'defi-1', emoji: '🎯', titre: 'Défi relevé', desc: 'Réussir un défi sport de la semaine', test: (c) => c.defisReussis >= 1 },
+  { id: 'semaine-parfaite', emoji: '🌟', titre: 'Semaine parfaite', desc: 'Réussir les 3 défis sport d’une semaine', test: (c) => c.semainesParfaites >= 1 },
   { id: 'taches-10', emoji: '📝', titre: 'Organisé', desc: '10 tâches cochées', test: (c) => c.nbTaches >= 10 },
   { id: 'controle-planifie', emoji: '🗓️', titre: 'Stratège', desc: 'Planifier ses révisions avant un contrôle', test: (c) => c.nbControlesPlanifies >= 1 },
   { id: 'controle-1', emoji: '🎯', titre: 'Préparé', desc: 'Être prêt pour un contrôle (jauge pleine)', test: (c) => c.nbControlesPrepares >= 1 },
@@ -128,7 +133,10 @@ export function contexte(pronote, perso, reglages) {
   const ser = series(pronote, perso, reglages);
   const rec = records(pronote);
   const ctl = bilanControles(perso);
+  const defis = bilanDefis(perso, reglages?.sport?.objectifMinutes || 180);
   return {
+    defisReussis: defis.reussis,
+    semainesParfaites: defis.semainesParfaites,
     nbControlesPrepares: ctl.prepares,
     nbControlesPlanifies: ctl.planifies,
     bacPrepare: ctl.bacPrepare,

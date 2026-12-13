@@ -1,6 +1,6 @@
 // Révisions : minuteur Pomodoro, fiches (répétition espacée), liste "à réviser" et méthodes.
 
-import { h, remplir, majuscule, cocherAnime, icone, fmt, fmtDuree, cleJour, plusJours, debutSemaine, jourCourt, jourLong, feuille, confirmer, toast, confettis, videEtat, classeNote } from '../ui.js';
+import { h, remplir, majuscule, cocherAnime, icone, fmt, fmtDuree, cleJour, plusJours, debutSemaine, jourCourt, jourLong, jourSemaine, feuille, confirmer, toast, confettis, videEtat, classeNote } from '../ui.js';
 import { store } from '../store.js';
 import { infoMatiere, listeMatieres, logoMatiere, tuileEmoji } from '../matieres.js';
 import { minuteur, formatChrono, NOMS_MODES } from '../minuteur.js';
@@ -18,20 +18,69 @@ let session = null; // révision de fiches en cours
 // ---------------------------------------------------------------------
 // Pomodoro
 // ---------------------------------------------------------------------
-function conseilDuJour() {
-  const p = periodeCourante(store.pronote);
-  if (!p) return null;
-  const moyennes = [...moyennesParParent(store.pronote, [p.id])].filter(([, m]) => m != null).sort((a, b) => a[1] - b[1]);
-  if (!moyennes.length) return null;
-  const [parent, moy] = moyennes[0];
-  const info = infoMatiere(parent);
-  return h('div', { class: 'banniere info anim' },
-    h('span', { style: { fontSize: '22px' } }, '💡'),
-    h('div', { class: 'flex-1' },
-      h('b', {}, `Idée du jour : ${info.nomParent}`),
-      h('div', { class: 'petit texte-2' }, `C’est ta moyenne la plus basse en ce moment (${fmt(moy, 1)}). Deux pomodoros dessus aujourd’hui ?`),
-      minuteur.etat.matiere !== parent ? h('button', { class: 'bouton petit', style: { marginTop: '8px' }, onclick: () => minuteur.choisirMatiere(parent) }, `Choisir ${info.court}`) : null,
+/** Que réviser maintenant ? Contrôle proche, puis devoir pour demain, puis ta matière la plus faible. */
+function queReviser() {
+  if (minuteur.etat.enMarche) return null;
+  let idee = null;
+  const c = detecterControles(store.pronote, store.perso).find((x) => x.matiere && joursRestants(x.date) <= 7 && !preparation(store.perso, x).pret);
+  if (c) {
+    const p = preparation(store.perso, c);
+    const j = joursRestants(c.date);
+    idee = { emoji: '📝', titre: `${nomControle(c)} ${j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : `dans ${j} jours`}`, texte: `Encore ${p.objectif - p.minutes} min de révision pour être prêt.`, matiere: c.matiere };
+  }
+  if (!idee) {
+    const d = devoirsAVenir(1).find((x) => x.source === 'pronote');
+    if (d) {
+      const info = infoMatiere(d.matiere);
+      idee = { emoji: '📚', titre: `Pour ${d.pourLe === cleJour() ? 'aujourd’hui' : 'demain'} : ${info.nomParent}`, texte: d.description ? (d.description.length > 90 ? `${d.description.slice(0, 90)}…` : d.description) : 'Un devoir à finir.', matiere: info.parent };
+    }
+  }
+  if (!idee) {
+    const p = periodeCourante(store.pronote);
+    const moyennes = p ? [...moyennesParParent(store.pronote, [p.id])].filter(([, m]) => m != null).sort((a, b) => a[1] - b[1]) : [];
+    if (moyennes.length) {
+      const [parent, moy] = moyennes[0];
+      idee = { emoji: '💡', titre: `Idée : ${infoMatiere(parent).nomParent}`, texte: `C’est ta moyenne la plus basse en ce moment (${fmt(moy, 1)}). Deux Pomodoros dessus aujourd’hui ?`, matiere: parent };
+    }
+  }
+  if (!idee) return null;
+  const info = infoMatiere(idee.matiere);
+  return h('div', { class: 'que-reviser anim', style: { '--couleur': info.couleur } },
+    h('div', { class: 'petit gras texte-2' }, 'Que réviser maintenant ?'),
+    h('div', { class: 'ligne-flex', style: { gap: '12px', marginTop: '8px', alignItems: 'flex-start' } },
+      logoMatiere(info),
+      h('div', { class: 'flex-1' }, h('div', { class: 'gras' }, `${idee.emoji} ${idee.titre}`), h('div', { class: 'petit texte-2', style: { marginTop: '2px' } }, idee.texte)),
     ),
+    h('button', {
+      class: 'bouton plein',
+      style: { marginTop: '12px', width: '100%' },
+      onclick: () => { minuteur.choisirMatiere(idee.matiere); if (minuteur.etat.mode !== 'travail') minuteur.changerMode('travail'); minuteur.demarrer(); },
+    }, icone('lecture'), `Lancer ${store.reglages().pomodoro.travail} min ${/^[aeiouyéèêh]/i.test(info.court) ? 'd’' : 'de '}${info.court}`),
+  );
+}
+
+function carteObjectifJour(pomos) {
+  const r = store.reglages().pomodoro;
+  const objectif = r.objectifJour || 50;
+  const lundi = debutSemaine();
+  const minutesDe = (cle) => pomos.filter((p) => cleJour(new Date(p.debut)) === cle).reduce((a, p) => a + (p.duree || 0), 0);
+  const auj = minutesDe(cleJour());
+  const atteint = auj >= objectif;
+  const barre = h('div', { style: { width: '0%', background: atteint ? 'var(--vert)' : undefined } });
+  requestAnimationFrame(() => requestAnimationFrame(() => { barre.style.width = `${Math.min(100, (auj / objectif) * 100)}%`; }));
+  const jours = Array.from({ length: 7 }, (_, k) => {
+    const d = plusJours(lundi, k);
+    const v = minutesDe(cleJour(d));
+    return { libelle: majuscule(jourSemaine(d)), valeur: v, couleur: v >= objectif ? 'var(--vert)' : 'var(--accent)' };
+  });
+  return h('div', { class: 'carte anim', style: { '--i': 2 } },
+    h('div', { class: 'carte-titre' }, h('h2', {}, '🎯 Objectif du jour'), h('span', { class: 'petit gras', style: { color: atteint ? 'var(--vert)' : 'var(--texte-2)' } }, atteint ? 'Atteint 🎉' : `${fmtDuree(auj)} / ${fmtDuree(objectif)}`)),
+    h('div', { class: 'barre-progres' }, barre),
+    h('div', { class: 'puces', style: { margin: '12px 0 4px' } }, [25, 50, 75, 100, 150].map((m) => h('button', {
+      class: `puce ${objectif === m ? 'active' : ''}`, onclick: () => store.changerReglages({ pomodoro: { objectifJour: m } }),
+    }, fmtDuree(m)))),
+    h('div', { class: 'petit gras texte-2', style: { margin: '12px 0 4px' } }, 'Ta semaine de révision'),
+    barres({ donnees: jours, objectif, format: (v) => (v ? `${Math.round(v)}′` : '') }),
   );
 }
 
@@ -92,7 +141,7 @@ function vuePomodoro() {
   );
 
   return h('div', {},
-    conseilDuJour(),
+    queReviser(),
     h('div', { class: 'carte anim' },
       h('div', { class: 'segment' }, Object.entries(NOMS_MODES).map(([id, nom]) => h('button', {
         class: etat.mode === id ? 'actif' : '', onclick: () => minuteur.changerMode(id),
@@ -117,7 +166,8 @@ function vuePomodoro() {
       h('div', { class: 'stat' }, h('div', { class: 'valeur' }, fmtDuree(minutesSemaine)), h('div', { class: 'nom' }, 'cette semaine')),
       h('div', { class: 'stat' }, h('div', { class: 'valeur' }, `🔥 ${ser.revision}`), h('div', { class: 'nom' }, `jour${ser.revision > 1 ? 's' : ''} d’affilée`)),
     ),
-    parMatiere.size ? h('div', { class: 'carte anim', style: { '--i': 2 } },
+    carteObjectifJour(pomos),
+    parMatiere.size ? h('div', { class: 'carte anim', style: { '--i': 3 } },
       h('div', { class: 'carte-titre' }, h('h2', {}, 'Cette semaine, par matière')),
       barres({
         donnees: [...parMatiere].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([m, v]) => ({

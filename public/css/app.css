@@ -743,3 +743,84 @@ a { color: var(--accent-texte); }
 .grille-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .champ-note { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 650; color: var(--texte-2); }
 .champ-note input { text-align: center; font-size: 17px; font-weight: 750; padding: 10px; }
+
+/* ---------- Sport ---------- */
+.semaine-sport { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 16px; }
+.jour-sport { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.jour-sport .nom { font-size: 11.5px; font-weight: 750; color: var(--texte-3); }
+.jour-sport .rond {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 17px;
+  background: var(--surface-2); border: 2px dashed transparent;
+}
+.jour-sport.actif .rond { background: var(--vert-doux); box-shadow: inset 0 0 0 2px var(--vert); }
+.jour-sport.aujourdhui .nom { color: var(--accent-texte); }
+.jour-sport.aujourdhui:not(.actif) .rond { border-color: var(--accent); }
+.jour-sport.futur .rond { opacity: .55; }
+.refaire {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px;
+  border-radius: 16px; background: var(--vert-doux); color: var(--texte); margin-bottom: 12px;
+}
+.refaire .e { font-size: 26px; }
+.refaire svg { color: var(--vert); }
+.defilement-sports { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -4px; scrollbar-width: none; }
+.defilement-sports::-webkit-scrollbar { display: none; }
+.puce-sport {
+  flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 72px;
+  padding: 10px 8px; border-radius: 14px; background: var(--surface-2); font-size: 12.5px; font-weight: 700;
+}
+.puce-sport .e { font-size: 24px; }
+.puce-sport:active, .refaire:active { transform: scale(.96); }
+.defi { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bord); }
+.defi:last-of-type { border-bottom: none; }
+.defi .emoji { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-2); font-size: 18px; flex-shrink: 0; }
+.defi.fait .emoji { background: var(--vert-doux); }
+.carte-activite { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.carte-activite .colonne { display: grid; grid-template-rows: repeat(7, 1fr); gap: 4px; }
+.carte-activite i, .case-legende { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); }
+.case-legende { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; margin: 0 1px; }
+.carte-activite i.n1, .case-legende.n1 { background: color-mix(in srgb, var(--vert) 35%, transparent); }
+.carte-activite i.n2, .case-legende.n2 { background: color-mix(in srgb, var(--vert) 65%, transparent); }
+.carte-activite i.n3, .case-legende.n3 { background: var(--vert); }
+.carte-activite i.auj { box-shadow: 0 0 0 2px var(--accent); }
+.carte-activite i.futur { opacity: .25; }
+.groupe-semaine + .groupe-semaine { margin-top: 12px; }
+.tete-semaine { padding: 6px 2px; border-bottom: 1px solid var(--bord); }
+
+/* ---------- Devoirs ---------- */
+.compteur-segment {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px;
+  border-radius: 99px; background: var(--rouge); color: #fff; font-size: 11.5px; font-weight: 800;
+}
+.resume-devoirs .gros-compteur {
+  width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; flex-shrink: 0;
+  font-size: 26px; font-weight: 850; color: #fff; background: linear-gradient(135deg, var(--accent), #d16ba5);
+}
+.titre-groupe {
+  display: flex; justify-content: space-between; align-items: baseline; margin: 16px 4px 8px;
+  font-size: 15px; font-weight: 800;
+}
+.titre-groupe span { font-size: 12.5px; font-weight: 650; color: var(--texte-3); }
+.titre-groupe.urgent { color: var(--rouge); }
+.titre-groupe.bientot { color: var(--orange); }
+.devoir-carte {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px; margin-bottom: 10px; position: relative; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-m); box-shadow: var(--ombre);
+}
+.devoir-carte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--couleur); }
+.devoir-carte.fait { opacity: .6; }
+.devoir-carte.fait .description-devoir { text-decoration: line-through; }
+.case.grande { width: 30px; height: 30px; border-radius: 10px; margin-top: 1px; }
+.case.grande svg { width: 18px; height: 18px; }
+.emoji-tache { font-size: 18px; }
+.description-devoir { margin-top: 6px; font-size: 14.5px; line-height: 1.45; white-space: pre-line; color: var(--texte); overflow-wrap: anywhere; }
+.pastille-controle {
+  font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 99px;
+  background: var(--rouge-doux); color: var(--rouge);
+}
+.lien-pomodoro { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--accent-texte); }
+
+/* ---------- Que réviser maintenant ? ---------- */
+.que-reviser {
+  padding: 16px; margin-bottom: 14px; border-radius: var(--rayon); position: relative; overflow: hidden;
+  background: color-mix(in srgb, var(--couleur) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--couleur) 30%, transparent);
+}
