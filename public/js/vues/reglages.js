@@ -25,29 +25,98 @@ function analyserTexteQr(texte) {
   return qr;
 }
 
-/** Cherche un QR code dans une image en essayant plusieurs tailles, puis le centre agrandi. */
-function chercherQrDansImage(source, largeur, hauteur) {
-  const essais = [];
-  for (const t of [1200, 800, 1600, 600, 2400, Math.max(largeur, hauteur)]) {
-    const echelle = Math.min(1, t / Math.max(largeur, hauteur));
-    essais.push({ sx: 0, sy: 0, sl: largeur, sh: hauteur, l: Math.round(largeur * echelle), h: Math.round(hauteur * echelle) });
+// --- Lecture des QR codes, même sur une photo d'écran ---
+// Sur une photo d'écran, les pixels de l'écran créent des "vagues" (moiré) qui gênent la lecture.
+// On essaie donc plusieurs tailles et un léger flou, qui fait disparaître ces vagues.
+
+function niveauxDeGris(rgba, n) {
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
+  return g;
+}
+
+/** Réduit l'image en faisant la moyenne des pixels (évite d'aggraver le moiré). */
+function reduire(g, l, ht, k) {
+  if (k >= 1) return { g, l, ht };
+  const nl = Math.max(1, Math.round(l * k));
+  const nh = Math.max(1, Math.round(ht * k));
+  const o = new Float32Array(nl * nh);
+  for (let y = 0; y < nh; y++) {
+    const y0 = Math.floor(y / k);
+    const y1 = Math.max(y0 + 1, Math.min(ht, Math.floor((y + 1) / k)));
+    for (let x = 0; x < nl; x++) {
+      const x0 = Math.floor(x / k);
+      const x1 = Math.max(x0 + 1, Math.min(l, Math.floor((x + 1) / k)));
+      let somme = 0;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) somme += g[yy * l + xx];
+      o[y * nl + x] = somme / ((y1 - y0) * (x1 - x0));
+    }
   }
-  // Le QR code est souvent petit au milieu d'une grande capture d'écran : on zoome sur le centre.
-  essais.push({ sx: largeur / 4, sy: hauteur / 4, sl: largeur / 2, sh: hauteur / 2, l: Math.round(Math.min(1400, largeur / 2)), h: Math.round(Math.min(1400, largeur / 2) * (hauteur / largeur)) });
-  const deja = new Set();
-  for (const e of essais) {
-    const cle = `${e.sx}-${e.l}`;
-    if (deja.has(cle) || e.l < 50 || e.h < 50) continue;
-    deja.add(cle);
-    const toile = document.createElement('canvas');
-    toile.width = e.l;
-    toile.height = e.h;
-    const ctx = toile.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(source, e.sx, e.sy, e.sl, e.sh, 0, 0, e.l, e.h);
-    const code = window.jsQR(ctx.getImageData(0, 0, e.l, e.h).data, e.l, e.h, { inversionAttempts: 'attemptBoth' });
+  return { g: o, l: nl, ht: nh };
+}
+
+/** Flou rapide (moyenne glissante horizontale puis verticale). */
+function flouter(g, l, ht, r) {
+  if (!r) return g;
+  const t = new Float32Array(l * ht);
+  const o = new Float32Array(l * ht);
+  const d = 2 * r + 1;
+  for (let y = 0; y < ht; y++) {
+    let s = 0;
+    for (let x = -r; x <= r; x++) s += g[y * l + Math.min(l - 1, Math.max(0, x))];
+    for (let x = 0; x < l; x++) {
+      t[y * l + x] = s / d;
+      s += g[y * l + Math.min(l - 1, x + r + 1)] - g[y * l + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < l; x++) {
+    let s = 0;
+    for (let y = -r; y <= r; y++) s += t[Math.min(ht - 1, Math.max(0, y)) * l + x];
+    for (let y = 0; y < ht; y++) {
+      o[y * l + x] = s / d;
+      s += t[Math.min(ht - 1, y + r + 1) * l + x] - t[Math.max(0, y - r) * l + x];
+    }
+  }
+  return o;
+}
+
+function versRGBA(g, n) {
+  const o = new Uint8ClampedArray(n * 4);
+  for (let i = 0; i < n; i++) {
+    o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = g[i];
+    o[i * 4 + 3] = 255;
+  }
+  return o;
+}
+
+// Combinaisons (taille, flou) essayées dans l'ordre : les plus efficaces d'abord.
+const ESSAIS_PHOTO = [[0.5, 1], [0.35, 0], [0.75, 1], [0.25, 0], [1, 2], [0.5, 2], [0.35, 1], [1, 1], [0.75, 2], [0.25, 1], [1, 0], [0.5, 0]];
+
+/** Cherche un QR code dans une image (ImageData) ; renvoie son texte ou null. */
+function decoderImage(donnees, l, ht, essais = ESSAIS_PHOTO) {
+  const g0 = niveauxDeGris(donnees, l * ht);
+  for (const [k, rayon] of essais) {
+    const r = reduire(g0, l, ht, k);
+    if (r.l < 80 || r.ht < 80) continue;
+    const g = flouter(r.g, r.l, r.ht, rayon);
+    const code = window.jsQR(versRGBA(g, r.l * r.ht), r.l, r.ht, { inversionAttempts: 'attemptBoth' });
     if (code && code.data) return code.data;
   }
   return null;
+}
+
+function chercherQrDansImage(source, largeur, hauteur) {
+  // On travaille au plus sur 2400 pixels (assez pour une photo, et rapide).
+  const echelle = Math.min(1, 2400 / Math.max(largeur, hauteur));
+  const l = Math.max(1, Math.round(largeur * echelle));
+  const ht = Math.max(1, Math.round(hauteur * echelle));
+  const toile = document.createElement('canvas');
+  toile.width = l;
+  toile.height = ht;
+  const ctx = toile.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, l, ht);
+  return decoderImage(ctx.getImageData(0, 0, l, ht).data, l, ht);
 }
 
 async function lireQrCode(fichier) {
@@ -80,6 +149,9 @@ function scannerCamera(zone, surTrouve) {
   let minuterie = null;
   const toile = document.createElement('canvas');
   const ctx = toile.getContext('2d', { willReadFrequently: true });
+  // Une combinaison (taille, flou) différente à chaque image de la caméra.
+  const ESSAIS_CAMERA = [[1, 0], [1, 1], [0.6, 0], [1, 2], [0.75, 1], [0.5, 0]];
+  let numeroImage = 0;
   const arreter = () => {
     fini = true;
     clearTimeout(minuterie);
@@ -99,10 +171,12 @@ function scannerCamera(zone, surTrouve) {
           toile.width = Math.round(video.videoWidth * echelle);
           toile.height = Math.round(video.videoHeight * echelle);
           ctx.drawImage(video, 0, 0, toile.width, toile.height);
-          const code = window.jsQR(ctx.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height, { inversionAttempts: 'attemptBoth' });
-          if (code && code.data) {
+          const essai = ESSAIS_CAMERA[numeroImage % ESSAIS_CAMERA.length];
+          numeroImage += 1;
+          const texte = decoderImage(ctx.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height, [essai]);
+          if (texte) {
             try {
-              const qr = analyserTexteQr(code.data);
+              const qr = analyserTexteQr(texte);
               arreter();
               surTrouve(qr);
               return;
@@ -111,7 +185,7 @@ function scannerCamera(zone, surTrouve) {
             }
           }
         }
-        minuterie = setTimeout(boucle, 160);
+        minuterie = setTimeout(boucle, 120);
       };
       boucle();
     } catch (e) {

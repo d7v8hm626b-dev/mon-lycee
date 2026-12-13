@@ -207,16 +207,21 @@ window.addEventListener('deconnecte', () => {
 });
 
 // Service worker : appli hors ligne + mises à jour + notifications.
+// Quand une nouvelle version est mise en ligne, l'appli se recharge toute seule.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').then((reg) => {
-    reg.addEventListener('updatefound', () => {
-      const nouveau = reg.installing;
-      nouveau?.addEventListener('statechange', () => {
-        if (nouveau.state === 'installed' && navigator.serviceWorker.controller) {
-          toast('✨ Nouvelle version installée : elle sera active à la prochaine ouverture.', 4000);
-        }
-      });
+  const avaitDejaUneVersion = Boolean(navigator.serviceWorker.controller);
+  let rechargee = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!avaitDejaUneVersion || rechargee) return;
+    rechargee = true;
+    toast('✨ Nouvelle version : rechargement…', 1500);
+    setTimeout(() => location.reload(), 600);
+  });
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
     });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
   }).catch(() => {});
 }
 

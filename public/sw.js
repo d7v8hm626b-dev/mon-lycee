@@ -2,7 +2,7 @@
 // Stratégie : on essaie toujours le réseau d'abord (pour avoir la dernière version),
 // et on se sert de la copie gardée si le réseau ne répond pas.
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `mon-lycee-${VERSION}`;
 const FICHIERS = [
   '/',
