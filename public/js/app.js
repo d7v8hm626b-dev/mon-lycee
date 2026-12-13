@@ -1,6 +1,7 @@
 // Point de départ de l'appli : code d'accès, navigation entre les onglets, thème, mises à jour.
 
-import { h, remplir, majuscule, icone, toast, confettis, activerAnimations } from './ui.js';
+import { h, remplir, majuscule, icone, toast, confettis, activerAnimations, jouerSon, fmt } from './ui.js';
+import { infoMatiere } from './matieres.js';
 import { store } from './store.js';
 import { ecranCode } from './vues/verrou.js';
 import * as accueil from './vues/accueil.js';
@@ -55,6 +56,36 @@ export function naviguer(hash) {
   else location.hash = hash;
 }
 
+// ---------------------------------------------------------------------
+// Nouvelles notes depuis ta dernière visite : petit message (et confettis si c'est bien !)
+// ---------------------------------------------------------------------
+const CLE_NOTES_VUES = 'mon-lycee:notes-vues-jusqua';
+function annoncerNouvellesNotes() {
+  const notes = store.pronote?.notes || [];
+  if (!notes.length) return 0;
+  const plusRecente = notes.reduce((max, n) => (n.vueLe && n.vueLe > max ? n.vueLe : max), '');
+  const dejaVu = localStorage.getItem(CLE_NOTES_VUES);
+  localStorage.setItem(CLE_NOTES_VUES, dejaVu && dejaVu > plusRecente ? dejaVu : plusRecente);
+  if (!dejaVu) return 0; // première fois sur cet appareil : on ne fait rien
+  const nouvelles = notes.filter((n) => n.vueLe && n.vueLe > dejaVu && n.valeur != null);
+  if (!nouvelles.length) return 0;
+  const sur20 = (n) => (n.valeur / (n.sur || 20)) * 20;
+  const meilleure = Math.max(...nouvelles.map(sur20));
+  if (nouvelles.length === 1) {
+    const n = nouvelles[0];
+    const v = sur20(n);
+    const emoji = v >= 16 ? '🔥' : v >= 14 ? '🎉' : v >= 12 ? '👍' : v >= 10 ? '🙂' : '💪';
+    toast(`${emoji} Nouvelle note en ${infoMatiere(n.matiere).court} : ${fmt(n.valeur)}/${fmt(n.sur)}`, 4500);
+  } else {
+    toast(`📬 ${nouvelles.length} nouvelles notes ! Va voir dans Notes.`, 4500);
+  }
+  if (meilleure >= 14) {
+    confettis();
+    jouerSon('fin');
+  }
+  return nouvelles.length;
+}
+
 function boutonSynchro() {
   const b = h('button', {
     class: `bouton-icone ${store.synchroEnCours ? 'tourne' : ''}`,
@@ -62,10 +93,9 @@ function boutonSynchro() {
     onclick: async () => {
       const r = await store.synchroniserPronote();
       if (!r) return;
-      if (r.ok && r.nouvelles) {
-        toast(`🎉 ${r.nouvelles} nouvelle${r.nouvelles > 1 ? 's' : ''} note${r.nouvelles > 1 ? 's' : ''} !`);
-        confettis();
-      } else if (r.ok) toast(r.deja ? 'Déjà à jour ✓' : 'Notes à jour ✓');
+      if (r.ok) {
+        if (!annoncerNouvellesNotes()) toast(r.deja ? 'Déjà à jour ✓' : 'Notes à jour ✓');
+      }
       else toast(`⚠️ ${r.erreur?.message || 'Mise à jour impossible'}`, 4500);
     },
   }, icone('rafraichir'));
@@ -144,7 +174,7 @@ function lancerAppli() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         minuteur.verifier();
-        store.rafraichir().then(verifierBadges).catch(() => {});
+        store.rafraichir().then(() => { annoncerNouvellesNotes(); verifierBadges(); }).catch(() => {});
       }
     });
     setInterval(() => {
@@ -165,6 +195,7 @@ function lancerAppli() {
   rendre(true);
   store.rafraichir().then(() => {
     minuteur.verifier();
+    annoncerNouvellesNotes();
     verifierBadges();
   }).catch(() => {});
 }

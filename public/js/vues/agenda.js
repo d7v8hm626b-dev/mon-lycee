@@ -4,7 +4,7 @@
 import { h, remplir, majuscule, cocherAnime, icone, cleJour, dateDeCle, plusJours, debutSemaine, jourLong, jourCourt, jourSemaine, heure, feuille, confirmer, toast, videEtat } from '../ui.js';
 import { store } from '../store.js';
 import { infoMatiere, listeMatieres, logoMatiere, COULEURS_PERSO } from '../matieres.js';
-import { CATEGORIES, occurrencesDuJour, devoirsDuJour, basculerFait } from '../agenda-donnees.js';
+import { CATEGORIES, AIDE_TACHE, occurrencesDuJour, devoirsDuJour, basculerFait } from '../agenda-donnees.js';
 import { minuteur } from '../minuteur.js';
 
 const HAUTEUR_HEURE = 58;
@@ -49,12 +49,13 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
           h('div', { class: 'grille-choix' }, Object.entries(CATEGORIES).map(([id, c]) => h('button', {
             class: etat.categorie === id ? 'actif' : '', onclick: () => { etat.categorie = id; dessiner(); },
           }, h('span', { class: 'e' }, c.emoji), c.nom))),
-        ) : null,
+          h('p', { class: 'petit texte-2', style: { marginTop: '8px' } }, CATEGORIES[etat.categorie]?.aide || ''),
+        ) : h('p', { class: 'petit texte-2', style: { margin: '0 2px 14px' } }, AIDE_TACHE),
         h('div', { class: 'champ' },
           h('label', { for: 'f-titre' }, etat.type === 'tache' ? 'À faire' : 'Titre (facultatif)'),
           h('input', {
             id: 'f-titre', type: 'text', maxlength: '120', value: etat.titre,
-            placeholder: etat.type === 'tache' ? 'Ex : Finir la fiche sur le contrat de travail' : ({ revision: 'Ex : Réviser le chapitre 3', sport: 'Ex : Foot au city', activite: 'Ex : Cours de guitare', examen: 'Ex : DS de maths', perso: 'Ex : Anniversaire de Léa' }[etat.categorie]),
+            placeholder: etat.type === 'tache' ? 'Ex : Finir la fiche sur le contrat de travail' : ({ revision: 'Ex : Réviser le chapitre 3', sport: 'Ex : Foot au city', activite: 'Ex : Cours de guitare', examen: 'Ex : DS de maths', trajet: 'Ex : Retour à la maison', perso: 'Ex : Anniversaire de Léa' }[etat.categorie]),
             oninput: (ev) => { etat.titre = ev.target.value; },
           }),
         ),
@@ -72,6 +73,7 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
               h('div', { class: 'champ' }, h('label', { for: 'f-debut' }, 'Début'), h('input', { id: 'f-debut', type: 'time', value: etat.debut, onchange: (ev) => { etat.debut = ev.target.value; } })),
               h('div', { class: 'champ' }, h('label', { for: 'f-fin' }, 'Fin'), h('input', { id: 'f-fin', type: 'time', value: etat.fin, onchange: (ev) => { etat.fin = ev.target.value; } })),
             ),
+            h('p', { class: 'tres-petit texte-3', style: { margin: '-6px 2px 12px' } }, '🌙 Fin plus tôt que le début (ex : 23 h → 0 h 30) = ça se termine le lendemain.'),
             h('div', { class: 'champ' },
               h('label', { class: 'interrupteur' },
                 h('span', {}, h('b', {}, '🔁 Répéter chaque semaine'), h('div', { class: 'petit texte-2' }, 'Pour créer ton emploi du temps perso (sport, révisions...)')),
@@ -98,7 +100,7 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
               toast('✅ Tâche ajoutée');
             } else {
               if (!etat.jour || !etat.debut || !etat.fin) return toast('Choisis un jour et des horaires');
-              if (etat.fin <= etat.debut) return toast('L’heure de fin doit être après le début');
+              if (etat.fin === etat.debut) return toast('Le début et la fin sont à la même heure');
               const donnees = {
                 categorie: etat.categorie, titre: etat.titre.trim(), matiere: etat.matiere || null, jour: etat.jour,
                 debut: etat.debut, fin: etat.fin, repetition: etat.repetition, jusqua: etat.repetition === 'hebdo' ? etat.jusqua || null : null,
@@ -198,17 +200,24 @@ function ouvrirDetail(o, naviguer) {
 // Chronologie de la journée
 // ---------------------------------------------------------------------
 function chronologie(occurrences, cle, naviguer) {
-  let debutH = 7;
-  let finH = 21;
+  const minuitDuJour = dateDeCle(cle).getTime();
+  const heures = (date) => (date.getTime() - minuitDuJour) / 3600000; // peut dépasser 24 (après minuit)
+  const reglagesAgenda = store.reglages().agenda;
+  let debutH = reglagesAgenda.debut ?? 7;
+  let finH = reglagesAgenda.fin ?? 25;
   for (const o of occurrences) {
-    debutH = Math.min(debutH, o.debut.getHours());
-    finH = Math.max(finH, o.fin.getHours() + (o.fin.getMinutes() ? 1 : 0));
+    debutH = Math.min(debutH, Math.floor(heures(o.debut)));
+    finH = Math.max(finH, Math.ceil(heures(o.fin)));
   }
-  finH = Math.min(24, finH);
+  debutH = Math.max(0, debutH);
+  finH = Math.min(30, Math.max(finH, debutH + 1));
   const zone = h('div', { class: 'chronologie', style: { height: `${(finH - debutH) * HAUTEUR_HEURE}px` } });
   for (let hh = debutH; hh <= finH; hh++) {
     const y = (hh - debutH) * HAUTEUR_HEURE;
-    zone.append(h('div', { class: 'trait', style: { top: `${y}px` } }), h('div', { class: 'heure', style: { top: `${y}px` } }, `${hh}h`));
+    zone.append(
+      h('div', { class: `trait ${hh === 24 ? 'minuit' : ''}`, style: { top: `${y}px` } }),
+      h('div', { class: 'heure', style: { top: `${y}px` } }, hh === 24 ? '0h 🌙' : `${hh % 24}h`),
+    );
   }
   // Placement en colonnes quand des créneaux se chevauchent.
   const groupes = [];
@@ -228,7 +237,7 @@ function chronologie(occurrences, cle, naviguer) {
     for (const o of g) o.nbColonnes = colonnes.length;
   }
   for (const o of occurrences) {
-    const minutes = (o.debut.getHours() - debutH) * 60 + o.debut.getMinutes();
+    const minutes = (heures(o.debut) - debutH) * 60;
     const duree = Math.max(20, (o.fin - o.debut) / 60000);
     const hauteur = Math.max(30, (duree / 60) * HAUTEUR_HEURE - 3);
     const largeur = 100 / o.nbColonnes;
@@ -241,9 +250,8 @@ function chronologie(occurrences, cle, naviguer) {
     hauteur > 40 ? h('div', { class: 's tronque' }, `${heure(o.debut)} – ${heure(o.fin)}${o.sous ? ` · ${o.sous}` : ''}`) : null,
     ));
   }
-  if (cle === cleJour()) {
-    const maintenant = new Date();
-    const minutes = (maintenant.getHours() - debutH) * 60 + maintenant.getMinutes();
+  {
+    const minutes = (heures(new Date()) - debutH) * 60;
     if (minutes >= 0 && minutes <= (finH - debutH) * 60) zone.append(h('div', { class: 'maintenant', style: { top: `${(minutes / 60) * HAUTEUR_HEURE}px` } }));
   }
   // Toucher un espace vide = ajouter à cette heure.
@@ -251,7 +259,8 @@ function chronologie(occurrences, cle, naviguer) {
     if (ev.target !== zone && !ev.target.classList.contains('trait')) return;
     const rect = zone.getBoundingClientRect();
     const heureClic = debutH + Math.floor((ev.clientY - rect.top) / HAUTEUR_HEURE);
-    ouvrirFormulaire({ jour: cle, heureDebut: Math.max(0, Math.min(23, heureClic)) });
+    if (heureClic >= 24) ouvrirFormulaire({ jour: cleJour(plusJours(dateDeCle(cle), 1)), heureDebut: Math.min(23, heureClic - 24) });
+    else ouvrirFormulaire({ jour: cle, heureDebut: Math.max(0, heureClic) });
   });
   return zone;
 }

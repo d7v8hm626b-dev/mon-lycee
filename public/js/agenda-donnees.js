@@ -6,12 +6,15 @@ import { cleJour, dateDeCle } from './ui.js';
 import { infoMatiere } from './matieres.js';
 
 export const CATEGORIES = {
-  revision: { nom: 'Révision', emoji: '📚', couleur: '#7c6cff' },
-  sport: { nom: 'Sport', emoji: '🏃', couleur: '#22c55e' },
-  activite: { nom: 'Activité', emoji: '🎨', couleur: '#f59e0b' },
-  examen: { nom: 'Contrôle', emoji: '📝', couleur: '#ef4444' },
-  perso: { nom: 'Perso', emoji: '⭐', couleur: '#f06bb8' },
+  revision: { nom: 'Révision', emoji: '📚', couleur: '#7c6cff', aide: 'Un créneau pour réviser. Depuis l’agenda, tu pourras lancer un Pomodoro dessus.' },
+  examen: { nom: 'Contrôle', emoji: '📝', couleur: '#ef4444', aide: 'Un DS, une interro ou un oral à ne pas oublier (pense à planifier une révision avant).' },
+  sport: { nom: 'Sport', emoji: '🏃', couleur: '#22c55e', aide: 'Entraînement, match, footing… Après, tu pourras le compter dans l’onglet Sport.' },
+  activite: { nom: 'Activité', emoji: '🎨', couleur: '#f59e0b', aide: 'Club, musique, job, permis… tout ce qui revient souvent.' },
+  trajet: { nom: 'Trajet', emoji: '🚌', couleur: '#64748b', aide: 'Le temps de trajet (bus, train, retour à la maison…).' },
+  perso: { nom: 'Perso', emoji: '⭐', couleur: '#f06bb8', aide: 'Tout le reste : rendez-vous, anniversaire, sortie…' },
 };
+
+export const AIDE_TACHE = 'Une tâche, c’est quelque chose à faire avant une date, sans heure précise (ex : finir un exposé). Elle s’affiche dans « À faire » et sur l’accueil, et tu la coches quand c’est fait.';
 
 function aHeure(cle, hhmm) {
   const [h, m] = String(hhmm || '00:00').split(':').map(Number);
@@ -37,7 +40,9 @@ export function occurrencePerso(e, cle) {
   const cat = CATEGORIES[e.categorie] || CATEGORIES.perso;
   const debut = aHeure(cle, e.debut);
   let fin = aHeure(cle, e.fin);
-  if (fin <= debut) fin = new Date(debut.getTime() + 30 * 60000);
+  // Fin avant le début (ex : 23 h → 0 h 30) = l'événement se termine le lendemain.
+  if (fin.getTime() === debut.getTime()) fin = new Date(debut.getTime() + 30 * 60000);
+  else if (fin < debut) fin = new Date(fin.getTime() + 24 * 3600000);
   const info = e.matiere ? infoMatiere(e.matiere) : null;
   return {
     type: 'perso',

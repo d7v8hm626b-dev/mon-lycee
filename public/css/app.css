@@ -511,6 +511,7 @@ a { color: var(--accent-texte); }
 .chronologie { position: relative; margin-left: 46px; }
 .chronologie .heure { position: absolute; left: -46px; width: 40px; text-align: right; font-size: 11.5px; color: var(--texte-3); transform: translateY(-7px); font-variant-numeric: tabular-nums; }
 .chronologie .trait { position: absolute; left: 0; right: 0; height: 1px; background: var(--bord); }
+.chronologie .trait.minuit { height: 2px; background: var(--accent-doux); }
 .chronologie .maintenant { position: absolute; left: -6px; right: 0; height: 2px; background: var(--rouge); z-index: 3; }
 .chronologie .maintenant::before { content: ""; position: absolute; left: 0; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--rouge); }
 .evenement {

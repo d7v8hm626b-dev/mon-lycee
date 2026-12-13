@@ -11,7 +11,7 @@ export const REGLAGES_DEFAUT = {
   sport: { objectifMinutes: 180 },
   objectifs: { ect: 14, gea: 12, eco: 12, aes: 11.5, droit: 13 },
   formations: ['ect', 'gea', 'eco', 'aes', 'droit'],
-  agenda: { afficherCours: true },
+  agenda: { afficherCours: true, debut: 7, fin: 25 },
   maj: 0,
 };
 

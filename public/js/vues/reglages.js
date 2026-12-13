@@ -422,6 +422,63 @@ async function importer(e) {
   e.target.value = '';
 }
 
+let securiteCache = null;
+
+function carteSecurite(serveur) {
+  const zone = h('div', { class: 'liste' });
+  const dessiner = (donnees) => {
+    const connexions = donnees?.connexions || [];
+    remplir(zone,
+      connexions.length
+        ? connexions.slice(0, 8).map((c) => h('div', { class: 'ligne' },
+          h('span', { style: { fontSize: '18px' } }, c.ok ? '✅' : '⛔'),
+          h('div', { class: 'flex-1' },
+            h('div', { class: 'titre', style: { fontSize: '14.5px' } }, c.appareil, c.ok ? '' : ' — code faux'),
+            h('div', { class: 'sous' }, ilYa(c.date)),
+          ),
+        ))
+        : h('p', { class: 'petit texte-2' }, donnees ? 'Aucune connexion enregistrée pour l’instant.' : 'Chargement…'),
+    );
+  };
+  dessiner(securiteCache);
+  if (!securiteCache || Date.now() - securiteCache.lu > 30000) {
+    store.requete('GET', '/api/securite').then((d) => {
+      securiteCache = { ...d, lu: Date.now() };
+      dessiner(securiteCache);
+    }).catch(() => dessiner({ connexions: [] }));
+  }
+  return h('div', { class: 'carte anim', style: { '--i': 4 } },
+    h('div', { class: 'carte-titre' }, h('h2', {}, '🔒 Sécurité')),
+    h('div', { class: 'petit gras texte-2', style: { marginBottom: '2px' } }, 'Dernières connexions à ton appli'),
+    zone,
+    h('p', { class: 'tres-petit texte-3', style: { margin: '6px 0 12px' } }, 'Si tu vois une connexion que tu ne reconnais pas : change ton code et déconnecte les autres appareils.'),
+    h('div', { class: 'liste' },
+      serveur.codeModifiable ? h('div', { class: 'ligne cliquable', onclick: ouvrirChangementCode }, icone('cadenas'), h('div', { class: 'flex-1 titre' }, 'Changer le code de l’appli'), icone('droite')) : null,
+      h('div', {
+        class: 'ligne cliquable',
+        onclick: async () => {
+          if (!(await confirmer('Déconnecter tous tes autres appareils ? Il faudra y retaper ton code.', { texteOui: 'Déconnecter', danger: true }))) return;
+          try {
+            await store.requete('POST', '/api/securite/deconnecter-tout');
+            toast('🔒 Tous tes autres appareils sont déconnectés');
+          } catch (e) {
+            toast(`⚠️ ${e.message}`);
+          }
+        },
+      }, icone('sortie'), h('div', { class: 'flex-1 titre' }, 'Déconnecter mes autres appareils'), icone('droite')),
+      h('div', {
+        class: 'ligne cliquable',
+        onclick: async () => {
+          if (!(await confirmer('Verrouiller l’appli ? Il faudra retaper ton code.', { texteOui: 'Verrouiller' }))) return;
+          await store.deconnexion();
+          location.hash = '#/accueil';
+          location.reload();
+        },
+      }, icone('cadenas'), h('div', { class: 'flex-1 titre' }, 'Verrouiller l’appli sur cet appareil'), icone('droite')),
+    ),
+  );
+}
+
 function exporter() {
   const blob = new Blob([JSON.stringify({ exporteLe: new Date().toISOString(), perso: store.perso }, null, 2)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: `mon-lycee-sauvegarde-${new Date().toISOString().slice(0, 10)}.json` });
@@ -478,23 +535,15 @@ export function afficher(racine, { naviguer, boutonSynchro }) {
     h('div', { class: 'carte anim', style: { '--i': 3 } },
       h('div', { class: 'carte-titre' }, h('h2', {}, '🗓️ Agenda')),
       ligneInterrupteur('Afficher mes cours Pronote', 'Dans l’agenda et sur l’accueil', reglages.agenda.afficherCours, (v) => store.changerReglages({ agenda: { afficherCours: v } })),
-    ),
-
-    h('div', { class: 'carte anim', style: { '--i': 4 } },
-      h('div', { class: 'carte-titre' }, h('h2', {}, '🔒 Sécurité')),
-      h('div', { class: 'liste' },
-        serveur.codeModifiable ? h('div', { class: 'ligne cliquable', onclick: ouvrirChangementCode }, icone('cadenas'), h('div', { class: 'flex-1 titre' }, 'Changer le code de l’appli'), icone('droite')) : null,
-        h('div', {
-          class: 'ligne cliquable',
-          onclick: async () => {
-            if (!(await confirmer('Verrouiller l’appli ? Il faudra retaper ton code.', { texteOui: 'Verrouiller' }))) return;
-            await store.deconnexion();
-            location.hash = '#/accueil';
-            location.reload();
-          },
-        }, icone('sortie'), h('div', { class: 'flex-1 titre' }, 'Verrouiller l’appli'), icone('droite')),
+      h('div', { class: 'champ', style: { marginTop: '10px', marginBottom: 0 } },
+        h('span', { class: 'label' }, 'L’agenda s’affiche jusqu’à'),
+        h('div', { class: 'segment', style: { marginBottom: 0 } }, [[22, '22 h'], [24, 'Minuit'], [25, '1 h'], [26, '2 h']].map(([v, nom]) => h('button', {
+          class: (reglages.agenda.fin ?? 25) === v ? 'actif' : '', onclick: () => store.changerReglages({ agenda: { fin: v } }),
+        }, nom))),
       ),
     ),
+
+    carteSecurite(serveur),
 
     h('div', { class: 'carte anim', style: { '--i': 5 } },
       h('div', { class: 'carte-titre' }, h('h2', {}, '💾 Mes données')),

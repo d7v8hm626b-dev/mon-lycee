@@ -3,6 +3,7 @@
 
 import { store } from './store.js';
 import { jouerSon, toast, confettis, debloquerSon } from './ui.js';
+import { infoMatiere } from './matieres.js';
 
 const CLE = 'mon-lycee:minuteur:v1';
 
@@ -18,6 +19,14 @@ const etat = charger() || { mode: 'travail', enMarche: false, fin: null, restant
 
 function sauver() {
   try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch {}
+}
+
+/** Le serveur enverra une notification à la fin, même si le téléphone est verrouillé. */
+function prevenirServeur() {
+  const corps = etat.enMarche
+    ? { fin: etat.fin, mode: etat.mode, matiere: etat.matiere ? infoMatiere(etat.matiere).nomParent : null }
+    : { fin: null };
+  store.requete('POST', '/api/minuteur', corps).catch(() => {});
 }
 
 function dureeMode(mode) {
@@ -52,6 +61,7 @@ export const minuteur = {
     if (etat.mode === 'travail' && !etat.debutTravail) etat.debutTravail = Date.now();
     sauver();
     garderEcranAllume(true);
+    prevenirServeur();
     store.notifier();
   },
   pause() {
@@ -61,6 +71,7 @@ export const minuteur = {
     etat.fin = null;
     sauver();
     garderEcranAllume(false);
+    prevenirServeur();
     store.notifier();
   },
   reinitialiser() {
@@ -70,6 +81,7 @@ export const minuteur = {
     etat.debutTravail = null;
     sauver();
     garderEcranAllume(false);
+    prevenirServeur();
     store.notifier();
   },
   changerMode(mode) {
@@ -103,6 +115,7 @@ export const minuteur = {
     etat.debutTravail = null;
     sauver();
     garderEcranAllume(false);
+    prevenirServeur();
     if (complet) {
       if (r.son) jouerSon('fin');
       if (modeFini === 'travail') {

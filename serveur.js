@@ -118,9 +118,35 @@ function cookie(req, valeur, maxAgeSecondes) {
   return `${NOM_COOKIE}=${valeur}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSecondes}${enHttps(req) ? '; Secure' : ''}`;
 }
 
+/** Ce qui rend le cookie valable : le code + un numéro qui change quand on déconnecte tous les appareils. */
+function empreinteCode() {
+  if (!config.codeHash) return null;
+  const generation = synchro.etat.generationCookie || 0;
+  return generation ? `${config.codeHash}:${generation}` : config.codeHash;
+}
+
+function nomAppareil(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua)) return 'iPad';
+  if (/Android/.test(ua)) return 'Android';
+  if (/Windows/.test(ua)) return 'PC Windows';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'Mac';
+  if (/Linux/.test(ua)) return 'Linux';
+  return 'Appareil inconnu';
+}
+
+/** Garde la trace des 30 dernières tentatives de connexion (date, appareil, code bon ou faux). */
+async function noterConnexion(req, ok) {
+  const liste = Array.isArray(synchro.etat.connexions) ? synchro.etat.connexions : [];
+  liste.unshift({ date: new Date().toISOString(), appareil: nomAppareil(req), ok });
+  synchro.etat.connexions = liste.slice(0, 30);
+  await synchro.sauver();
+}
+
 function estConnecte(req) {
   const cookies = securite.lireCookies(req.headers.cookie || '');
-  return securite.verifierJetonConnexion(cookies[NOM_COOKIE], config.cleSecrete, config.codeHash);
+  return securite.verifierJetonConnexion(cookies[NOM_COOKIE], config.cleSecrete, empreinteCode());
 }
 
 /** Refuse les requêtes envoyées par un autre site (protection CSRF). */
@@ -169,7 +195,7 @@ const routes = {
     const { code } = await lireCorps(req);
     if (!/^\d{6,12}$/.test(String(code || ''))) return json(res, 400, { erreur: 'Choisis un code de 6 à 12 chiffres.' });
     config.enregistrerCodeLocal(securite.hacherCode(String(code)));
-    const jeton = securite.creerJetonConnexion(config.cleSecrete, config.codeHash);
+    const jeton = securite.creerJetonConnexion(config.cleSecrete, empreinteCode());
     json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, jeton, securite.DUREE_CONNEXION_JOURS * 86400) });
   },
 
@@ -179,10 +205,12 @@ const routes = {
     const { code } = await lireCorps(req);
     if (config.codeHash && securite.verifierCode(String(code || ''), config.codeHash)) {
       antiDevinette.succes();
-      const jeton = securite.creerJetonConnexion(config.cleSecrete, config.codeHash);
+      await noterConnexion(req, true);
+      const jeton = securite.creerJetonConnexion(config.cleSecrete, empreinteCode());
       return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, jeton, securite.DUREE_CONNEXION_JOURS * 86400) });
     }
     antiDevinette.echec();
+    await noterConnexion(req, false);
     await attendre(500);
     const bloque = antiDevinette.secondesRestantes();
     json(res, 401, {
@@ -204,7 +232,7 @@ const routes = {
     if (!securite.verifierCode(String(ancien || ''), config.codeHash)) return json(res, 400, { erreur: 'Ancien code incorrect.' });
     if (!/^\d{6,12}$/.test(String(nouveau || ''))) return json(res, 400, { erreur: 'Choisis un code de 6 à 12 chiffres.' });
     config.enregistrerCodeLocal(securite.hacherCode(String(nouveau)));
-    const jeton = securite.creerJetonConnexion(config.cleSecrete, config.codeHash);
+    const jeton = securite.creerJetonConnexion(config.cleSecrete, empreinteCode());
     json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, jeton, securite.DUREE_CONNEXION_JOURS * 86400) });
   },
 
@@ -239,6 +267,34 @@ const routes = {
     if (!/^\d{4}$/.test(String(pin || ''))) return json(res, 400, { erreur: 'Le code Pronote fait 4 chiffres.' });
     const resultat = await synchro.lier(qr, String(pin));
     json(res, 200, { resultat, pronote: synchro.pourNavigateur() });
+  },
+
+  // --- Sécurité : dernières connexions, déconnecter les autres appareils ---
+  'GET /api/securite': async (req, res, { connecte }) => {
+    if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
+    json(res, 200, { connexions: (synchro.etat.connexions || []).slice(0, 15), cetAppareil: nomAppareil(req) });
+  },
+
+  'POST /api/securite/deconnecter-tout': async (req, res, { connecte }) => {
+    if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
+    synchro.etat.generationCookie = (synchro.etat.generationCookie || 0) + 1;
+    await synchro.sauver();
+    // Cet appareil-ci reste connecté avec un cookie tout neuf.
+    const jeton = securite.creerJetonConnexion(config.cleSecrete, empreinteCode());
+    json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, jeton, securite.DUREE_CONNEXION_JOURS * 86400) });
+  },
+
+  // --- Minuteur Pomodoro : prévenir le serveur pour la notification de fin ---
+  'POST /api/minuteur': async (req, res, { connecte }) => {
+    if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
+    const { fin, mode, matiere } = await lireCorps(req, 16 * 1024);
+    const finNombre = Number(fin);
+    synchro.etat.minuteur = fin && Number.isFinite(finNombre) && ['travail', 'pause', 'longue'].includes(mode)
+      ? { fin: finNombre, mode, matiere: matiere ? String(matiere).slice(0, 60) : null }
+      : null;
+    await synchro.sauver();
+    programmerFinMinuteur();
+    json(res, 200, { ok: true });
   },
 
   // --- Notifications ---
@@ -349,6 +405,32 @@ const serveur = http.createServer(async (req, res) => {
 
 let fichierSessionAEffacer = null;
 
+// --- Fin de Pomodoro : le serveur envoie une notification (même téléphone verrouillé) ---
+let minuterieNotif = null;
+function programmerFinMinuteur() {
+  clearTimeout(minuterieNotif);
+  minuterieNotif = null;
+  const m = synchro.etat.minuteur;
+  if (!m || !m.fin) return;
+  const dans = m.fin - Date.now();
+  if (dans < -60 * 1000 || dans > 4 * 3600 * 1000) {
+    synchro.etat.minuteur = null;
+    return;
+  }
+  minuterieNotif = setTimeout(async () => {
+    const message = m.mode === 'travail'
+      ? { titre: '🍅 Pomodoro terminé !', corps: m.matiere ? `Bravo pour ce temps de travail en ${m.matiere} ! Prends ta pause.` : 'Bravo ! Prends une petite pause.', url: '/#/revisions/pomodoro', tag: 'minuteur' }
+      : { titre: '⏰ Pause terminée', corps: 'On s’y remet ? Lance ton prochain Pomodoro.', url: '/#/revisions/pomodoro', tag: 'minuteur' };
+    synchro.etat.minuteur = null;
+    try {
+      await synchro.sauver();
+      await notifications.envoyer(message);
+    } catch (e) {
+      console.error('Notification du minuteur :', e.message);
+    }
+  }, Math.max(0, dans));
+}
+
 function apresSynchro(resultat) {
   if (resultat && resultat.ok && !resultat.deja) {
     const n = resultat.nouvelles || 0;
@@ -400,6 +482,7 @@ function importerSessionDeTest() {
 
 async function demarrer() {
   await synchro.charger();
+  programmerFinMinuteur();
   importerSessionDeTest();
   await synchro.sauver();
 
