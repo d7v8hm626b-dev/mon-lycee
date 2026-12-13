@@ -345,6 +345,12 @@ function choixNotif(options, valeur, cle) {
   }, nom)));
 }
 
+function choixCartes(options, valeur, cle, colonnes) {
+  return h('div', { class: 'choix-cartes', style: { gridTemplateColumns: `repeat(${colonnes}, 1fr)` } }, options.map(([v, nom, aide]) => h('button', {
+    class: valeur === v ? 'actif' : '', onclick: () => store.changerReglages({ notifs: { [cle]: v } }),
+  }, h('b', {}, nom), h('small', {}, aide))));
+}
+
 function preferencesNotifs() {
   const n = store.reglages().notifs;
   const changer = (cle) => (v) => store.changerReglages({ notifs: { [cle]: v } });
@@ -358,7 +364,22 @@ function preferencesNotifs() {
     interrupteur('🗓️ Mes événements de l’agenda', 'Révision, sport, activité, trajet… Tu choisis le moment dans chaque événement', n.agenda, changer('agenda')),
     interrupteur('🔄 Changements d’emploi du temps', 'Cours annulé, prof absent, changement de salle…', n.changements, changer('changements')),
     interrupteur('📝 Rappels de contrôles', '3 jours avant et la veille au soir, selon ta préparation', n.controles, changer('controles')),
-    interrupteur('🚀 Boosts surprise', 'De temps en temps, quand ta soirée est libre : « Allez, 25 min ce soir ? »', n.boost, changer('boost')),
+    interrupteur('🚀 Boosts surprise', 'Un message pour te donner envie de réviser, à un moment où ton agenda est libre : « Allez, 25 min ce soir ? »', n.boost, changer('boost'),
+      h('div', { style: { margin: '2px 0 10px' } },
+        h('div', { class: 'tres-petit gras texte-2', style: { margin: '0 2px 4px' } }, 'Combien de fois ?'),
+        choixCartes([['rare', 'Rarement', '1-2 fois / sem.'], ['parfois', 'Parfois', '3-4 fois / sem.'], ['souvent', 'Souvent', '5-6 fois / sem.'], ['chaque', 'Chaque jour', 'tous les jours']], n.boostFrequence, 'boostFrequence', 2),
+        h('div', { class: 'tres-petit gras texte-2', style: { margin: '0 2px 4px' } }, 'À quel moment ?'),
+        choixCartes([['apres-cours', 'Après cours', '≈ 17h-19h'], ['soir', 'Le soir', '≈ 18h-20h'], ['tard', 'Tard', '≈ 20h-21h30']], n.boostMoment, 'boostMoment', 3),
+        h('p', { class: 'tres-petit texte-3', style: { margin: '-4px 2px 8px' } }, 'Jamais si tu as déjà révisé ce jour-là, ni pendant un cours ou un événement de ton agenda.'),
+        h('button', {
+          class: 'bouton petit secondaire',
+          style: { width: '100%' },
+          onclick: async () => {
+            const r = await store.requete('POST', '/api/push/boost').catch(() => null);
+            toast(r && r.envoyees ? '🚀 Boost envoyé : regarde ton téléphone !' : '⚠️ L’envoi n’a pas marché', 3500);
+          },
+        }, '🚀 M’en envoyer un maintenant'),
+      )),
   );
 }
 

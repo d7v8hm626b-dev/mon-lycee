@@ -14,7 +14,7 @@ export const REGLAGES_DEFAUT = {
   classe: { effectif: 30 },
   premiere: { matieres: {}, generale: null, eafEcrit: null, eafOral: null },
   agenda: { afficherCours: true, debut: 7, fin: 25 },
-  notifs: { notes: true, cours: true, avance: 10, matin: true, heureMatin: '07:00', changements: true, controles: true, boost: true, agenda: true },
+  notifs: { notes: true, cours: true, avance: 10, matin: true, heureMatin: '07:00', changements: true, controles: true, boost: true, agenda: true, boostFrequence: 'parfois', boostMoment: 'soir' },
   maj: 0,
 };
 

@@ -9,11 +9,13 @@ import { infoMatiere, logoMatiere } from '../matieres.js';
 import { courbe, anneau } from '../graphiques.js';
 import { ligneNote, bannieresEtat } from './accueil.js';
 import { vueCoach, ouvrirClasse } from './coach.js';
+import { vueBulletins } from './bulletin.js';
 
 const ONGLETS = [
   ['matieres', 'Matières'],
   ['courbes', 'Courbes'],
   ['simulateur', 'Simuler'],
+  ['bulletins', 'Bulletins'],
   ['coach', 'Coach'],
 ];
 
@@ -370,7 +372,8 @@ export function afficher(racine, { params, naviguer, boutonSynchro }) {
   else if (onglet === 'simulateur') {
     if (periodeId === 'annee') periodeId = periodeCourante(pronote)?.id;
     contenu = h('div', {}, pucesPeriodes(periodes), vueSimulateur());
-  } else contenu = vueCoach(naviguer);
+  } else if (onglet === 'bulletins') contenu = vueBulletins(naviguer);
+  else contenu = vueCoach(naviguer);
 
   remplir(racine, h('header', { class: 'entete' }, h('h1', {}, 'Notes'), boutonSynchro()),
     ...bannieresEtat(),

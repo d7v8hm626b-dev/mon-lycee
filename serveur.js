@@ -30,6 +30,7 @@ const notifications = new Notifications({ synchro, config });
 synchro.surNouvellesNotes((nouvelles, etat) => (preferences(etat).notes ? notifications.nouvellesNotes(nouvelles, etat) : null));
 const rappels = new Rappels({ synchro, notifications });
 synchro.surChangementEdt((ancien, nouveau) => rappels.changements(ancien, nouveau));
+synchro.surNouveauBulletin((b, etat) => (preferences(etat).notes ? notifications.nouveauBulletin(b, etat) : null));
 const antiDevinette = new securite.AntiDevinette();
 
 const DOSSIER_PUBLIC = path.join(__dirname, 'public');
@@ -324,6 +325,11 @@ const routes = {
     if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
     const r = await notifications.envoyer({ titre: '🔔 Notifications activées !', corps: 'Tu seras prévenu de tes nouvelles notes, de tes prochains cours et de tes contrôles.', url: '/#/accueil', tag: 'test' });
     json(res, 200, r);
+  },
+
+  'POST /api/push/boost': async (req, res, { connecte }) => {
+    if (!connecte) return json(res, 401, { erreur: 'Non connecté' });
+    json(res, 200, await notifications.envoyer(rappels.messageEssai()));
   },
 
   // Appelée de l'extérieur (étape 5) pour garder le serveur réveillé et vérifier les notes.

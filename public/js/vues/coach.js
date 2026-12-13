@@ -200,6 +200,7 @@ function carteProfs(i) {
       onclick: (ev) => { ev.currentTarget.remove(); liste.replaceChildren(...parMatiere.map(ligneMatiere)); },
     }, `Voir les ${parMatiere.length} appréciations`) : null,
     h('p', { class: 'tres-petit texte-3', style: { marginTop: '8px' } }, 'Les formations lisent ces appréciations dans ton dossier Parcoursup : « sérieux », « régulier », « participe » comptent vraiment.'),
+    h('a', { class: 'bouton petit secondaire', href: '#/notes/bulletins', style: { width: '100%', marginTop: '8px' } }, '📄 Voir l’analyse complète du bulletin'),
   );
 }
 

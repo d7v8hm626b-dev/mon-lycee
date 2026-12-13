@@ -37,3 +37,22 @@ EN LIGNE (pour l'iPhone)
 Voir README.md : l'appli tourne sur Render (gratuit) avec une base Neon (gratuite).
 Sur l'iPhone : ouvre l'adresse de ton appli dans Safari → Partager → « Sur l'écran
 d'accueil ». Puis, dans l'appli : Réglages → Notifications → Activer.
+
+TOUTE L'ANNÉE, SANS CLAUDE
+--------------------------
+L'appli n'a PAS besoin de ton compte Claude pour marcher. Elle tourne toute seule
+sur Render (le serveur), Neon (la base de données) et GitHub (le code), sur tes
+propres comptes gratuits. Claude a seulement écrit le code : sans lui, tu ne peux
+plus ajouter de nouvelles fonctions, mais tout ce qui existe continue de marcher
+(synchro Pronote, notifications, bulletins, coach, agenda...).
+
+SI QUELQUE CHOSE NE MARCHE PLUS
+-------------------------------
+- « Pronote déconnecté » : Réglages → Pronote → Relier à nouveau (QR code).
+- « Pronote ne répond pas » pendant plusieurs jours : Pronote a peut-être changé.
+  Tes dernières notes restent affichées. Sur render.com → mon-lycee →
+  Manual Deploy → « Clear build cache & deploy » relance le serveur proprement.
+  Si ça ne suffit pas, il faudra mettre à jour la bibliothèque @blockshub/pawnote-lts
+  (dans package.json) quand une nouvelle version sortira.
+- Plus de notifications : sur l'iPhone, Réglages → Notifications → Mon lycée,
+  puis dans l'appli : Réglages → Notifications → Tester.

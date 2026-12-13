@@ -2,7 +2,7 @@
 // Stratégie : on essaie toujours le réseau d'abord (pour avoir la dernière version),
 // et on se sert de la copie gardée si le réseau ne répond pas.
 
-const VERSION = '1.7.0';
+const VERSION = '1.9.0';
 const CACHE = `mon-lycee-${VERSION}`;
 const FICHIERS = [
   '/',
@@ -19,10 +19,12 @@ const FICHIERS = [
   '/js/controles.js',
   '/js/parcoursup.js',
   '/js/sport-donnees.js',
+  '/js/bulletin.js',
   '/js/vues/verrou.js',
   '/js/vues/accueil.js',
   '/js/vues/notes.js',
   '/js/vues/coach.js',
+  '/js/vues/bulletin.js',
   '/js/vues/agenda.js',
   '/js/vues/revisions.js',
   '/js/vues/sport.js',
