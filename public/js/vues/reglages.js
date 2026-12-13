@@ -255,7 +255,8 @@ export function ouvrirLiaisonPronote() {
           confettis();
           fermer();
         } else {
-          message.textContent = `❌ ${r.erreur?.message || 'Connexion refusée.'}`;
+          remplir(message, `❌ ${r.erreur?.message || 'Connexion refusée.'}`,
+            r.erreur?.technique ? h('div', { class: 'tres-petit texte-3', style: { marginTop: '6px', wordBreak: 'break-word' } }, `Détail technique : ${r.erreur.technique}`) : null);
           qr = null;
           etatQr.replaceChildren('Il faut un nouveau QR code : génère-en un autre sur Pronote et recommence.');
           verifier();
