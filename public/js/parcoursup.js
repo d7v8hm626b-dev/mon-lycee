@@ -241,16 +241,18 @@ export function positionClasse(pronote, periodeId, effectif = 30) {
   let global = null;
   if (avecSigma.length) {
     let z;
+    let sigma = null;
     if (b.generale != null && b.generaleClasse != null) {
       // Une moyenne générale varie moins d'un élève à l'autre qu'une matière seule.
-      const sigmaG = 0.8 * moyenne(avecSigma.map((m) => m.sigma));
-      z = (b.generale - b.generaleClasse) / sigmaG;
+      sigma = 0.8 * moyenne(avecSigma.map((m) => m.sigma));
+      z = (b.generale - b.generaleClasse) / sigma;
     } else z = 1.25 * moyenne(avecSigma.map((m) => m.z));
     const p = phi(z);
-    global = { z, p, rang: rangDepuis(p, n), top: Math.min(99, Math.max(1, Math.round((1 - p) * 100))) };
+    global = { z, p, sigma, rang: rangDepuis(p, n), top: Math.min(99, Math.max(1, Math.round((1 - p) * 100))) };
   }
   return {
     n,
+    etendue: d,
     generale: b.generale,
     generaleClasse: b.generaleClasse,
     matieres,

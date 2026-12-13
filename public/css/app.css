@@ -824,3 +824,8 @@ a { color: var(--accent-texte); }
   padding: 16px; margin-bottom: 14px; border-radius: var(--rayon); position: relative; overflow: hidden;
   background: color-mix(in srgb, var(--couleur) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--couleur) 30%, transparent);
 }
+
+.explication-classe { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.explication-classe summary { cursor: pointer; }
+.explication-classe p { margin: 8px 0; }
+.explication-classe .etapes { margin: 8px 0; padding-left: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; }

@@ -215,6 +215,24 @@ function barreClasse(m) {
   );
 }
 
+/** « Tu te bases sur quoi ? » : le calcul, étape par étape, avec tes propres chiffres. */
+function explicationClasse(pos) {
+  const ex = pos.matieres.filter((m) => m.sigma != null).sort((a, b) => Math.abs(b.ecart) - Math.abs(a.ecart))[0];
+  const g = pos.global;
+  const etape = (num, ...contenu) => h('li', {}, h('b', {}, `${num}. `), ...contenu);
+  return h('details', { class: 'explication-classe', open: true },
+    h('summary', { class: 'gras' }, '🤔 Comment l’appli devine ta place ?'),
+    h('p', { class: 'petit' }, 'Pronote ne donne pas ton rang (sauf si ton lycée l’écrit sur le bulletin : dans ce cas, c’est lui qui a raison). L’appli l’estime avec ce que Pronote donne pour chaque matière : ', h('b', {}, 'ta moyenne, la moyenne de la classe, la meilleure et la moins bonne moyenne'), '.'),
+    ex ? h('ol', { class: 'etapes' },
+      etape(1, `Exemple en ${ex.info.nom} : toi ${fmt(ex.moi, 1)}, classe ${fmt(ex.classe, 1)}, de ${fmt(ex.min, 1)} (le moins bon) à ${fmt(ex.max, 1)} (le meilleur).`),
+      etape(2, `Dans une classe de ${pos.n} élèves, l’écart entre le meilleur et le moins bon vaut en général environ ${fmt(pos.etendue, 1)} « écarts habituels ». Ici : (${fmt(ex.max, 1)} − ${fmt(ex.min, 1)}) ÷ ${fmt(pos.etendue, 1)} ≈ `, h('b', {}, `${fmt(ex.sigma, 1)} point${ex.sigma >= 2 ? 's' : ''}`), '.'),
+      etape(3, `Tu es à ${fmt(Math.abs(ex.ecart), 1)} point${Math.abs(ex.ecart) >= 2 ? 's' : ''} ${ex.ecart >= 0 ? 'au-dessus' : 'en dessous'} de la moyenne, soit ${fmt(Math.abs(ex.z), 1)} écart${Math.abs(ex.z) >= 2 ? 's' : ''} habituel${Math.abs(ex.z) >= 2 ? 's' : ''}. Si les notes sont réparties « en cloche » (beaucoup d’élèves au milieu, peu aux extrêmes), ça veut dire que tu es devant `, h('b', {}, `≈ ${Math.round(ex.p * 100)} % de la classe`), ` → ≈ ${rangTexte(ex.rang)} sur ${pos.n}.`),
+      g && g.sigma ? etape(4, `Pour la place générale, même calcul avec ta moyenne générale (${fmt(pos.generale, 2)}) et celle de la classe (${fmt(pos.generaleClasse, 2)}). Une moyenne générale varie un peu moins d’un élève à l’autre qu’une seule matière : l’appli prend ≈ ${fmt(g.sigma, 1)} point${g.sigma >= 2 ? 's' : ''} d’écart habituel → devant ≈ ${Math.round(g.p * 100)} % → `, h('b', {}, `≈ ${rangTexte(g.rang)} sur ${pos.n}`), '.') : null,
+    ) : null,
+    h('p', { class: 'tres-petit texte-3' }, `⚠️ Limites : l’appli ne connaît pas les notes des autres élèves. Si un élève a une moyenne très basse ou très haute, ou si ta classe ne fait pas ${pos.n} élèves (règle le nombre plus haut), l’estimation peut se tromper de quelques places.`),
+  );
+}
+
 export function ouvrirClasse(periodeId) {
   feuille('👥 Ta place dans la classe', () => {
     const zone = h('div', {});
@@ -245,7 +263,7 @@ export function ouvrirClasse(periodeId) {
           ),
           barreClasse(m),
           h('div', { class: 'tres-petit texte-3 ligne-flex entre' },
-            h('span', {}, `toi ${fmt(m.moi, 1)}`),
+            h('span', {}, `toi ${fmt(m.moi, 1)}${m.p != null ? ` · devant ≈ ${Math.round(m.p * 100)} % de la classe` : ''}`),
             h('span', {}, `classe ${fmt(m.classe, 1)}${m.min != null ? ` · de ${fmt(m.min, 1)} à ${fmt(m.max, 1)}` : ''}`),
           ),
         ))),
@@ -254,7 +272,7 @@ export function ouvrirClasse(periodeId) {
           h('span', {}, '│ moyenne de la classe'),
           h('span', {}, '● toi'),
         ),
-        h('p', { class: 'tres-petit texte-3', style: { marginTop: '10px' } }, 'Pronote ne donne pas ton rang : l’appli l’estime à partir de la moyenne de la classe, de la meilleure et de la moins bonne moyenne, en supposant des notes réparties « en cloche ». Ça peut se tromper de quelques places.'),
+        explicationClasse(pos),
       );
     };
     dessiner();

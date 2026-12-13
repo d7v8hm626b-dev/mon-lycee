@@ -355,6 +355,7 @@ function preferencesNotifs() {
       choixNotif([[5, '5 min avant'], [10, '10 min avant'], [15, '15 min avant']], n.avance, 'avance')),
     interrupteur('☀️ Résumé du matin', 'Tes horaires, ton 1er cours, les contrôles du jour', n.matin, changer('matin'),
       choixNotif([['06:30', '6 h 30'], ['07:00', '7 h'], ['07:30', '7 h 30']], n.heureMatin, 'heureMatin')),
+    interrupteur('🗓️ Mes événements de l’agenda', 'Révision, sport, activité, trajet… Tu choisis le moment dans chaque événement', n.agenda, changer('agenda')),
     interrupteur('🔄 Changements d’emploi du temps', 'Cours annulé, prof absent, changement de salle…', n.changements, changer('changements')),
     interrupteur('📝 Rappels de contrôles', '3 jours avant et la veille au soir, selon ta préparation', n.controles, changer('controles')),
     interrupteur('🚀 Boosts surprise', 'De temps en temps, quand ta soirée est libre : « Allez, 25 min ce soir ? »', n.boost, changer('boost')),

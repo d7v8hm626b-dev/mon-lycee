@@ -14,6 +14,10 @@ export const CATEGORIES = {
   perso: { nom: 'Perso', emoji: '⭐', couleur: '#f06bb8', aide: 'Tout le reste : rendez-vous, anniversaire, sortie…' },
 };
 
+// Rappel par défaut (minutes avant ; null = pas de rappel). Le serveur utilise les mêmes valeurs.
+export const RAPPELS_DEFAUT = { revision: 0, examen: 10, sport: 30, activite: 30, trajet: 10, perso: 30 };
+export const CHOIX_RAPPEL = [[null, 'Non'], [0, 'À l’heure'], [10, '10 min avant'], [30, '30 min avant'], [60, '1 h avant']];
+
 export const AIDE_TACHE = 'Une tâche, c’est quelque chose à faire avant une date, sans heure précise (ex : finir un exposé). Elle s’affiche dans « À faire » et sur l’accueil, et tu la coches quand c’est fait.';
 
 function aHeure(cle, hhmm) {

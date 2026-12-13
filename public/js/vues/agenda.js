@@ -4,7 +4,7 @@
 import { h, remplir, majuscule, cocherAnime, icone, cleJour, dateDeCle, plusJours, debutSemaine, jourLong, jourCourt, jourSemaine, heure, feuille, confirmer, toast, videEtat } from '../ui.js';
 import { store } from '../store.js';
 import { infoMatiere, listeMatieres, logoMatiere, COULEURS_PERSO } from '../matieres.js';
-import { CATEGORIES, AIDE_TACHE, occurrencesDuJour, devoirsDuJour, devoirsAVenir, basculerFait } from '../agenda-donnees.js';
+import { CATEGORIES, AIDE_TACHE, RAPPELS_DEFAUT, CHOIX_RAPPEL, occurrencesDuJour, devoirsDuJour, devoirsAVenir, basculerFait } from '../agenda-donnees.js';
 import { typeControle } from '../controles.js';
 import { devinerSport } from '../sport-donnees.js';
 import { minuteur } from '../minuteur.js';
@@ -35,6 +35,8 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
     lieu: e.lieu || '',
     note: e.note || '',
     echeance: jour,
+    rappel: e.rappel !== undefined ? e.rappel : (RAPPELS_DEFAUT[e.categorie || categorie || 'revision'] ?? 30),
+    rappelChoisi: e.rappel !== undefined,
   };
   const matieres = listeMatieres(store.pronote);
 
@@ -49,7 +51,7 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
         etat.type === 'evenement' ? h('div', { class: 'champ' },
           h('span', { class: 'label' }, 'Type'),
           h('div', { class: 'grille-choix' }, Object.entries(CATEGORIES).map(([id, c]) => h('button', {
-            class: etat.categorie === id ? 'actif' : '', onclick: () => { etat.categorie = id; dessiner(); },
+            class: etat.categorie === id ? 'actif' : '', onclick: () => { etat.categorie = id; if (!etat.rappelChoisi) etat.rappel = RAPPELS_DEFAUT[id] ?? 30; dessiner(); },
           }, h('span', { class: 'e' }, c.emoji), c.nom))),
           h('p', { class: 'petit texte-2', style: { marginTop: '8px' } }, CATEGORIES[etat.categorie]?.aide || ''),
         ) : h('p', { class: 'petit texte-2', style: { margin: '0 2px 14px' } }, AIDE_TACHE),
@@ -76,6 +78,13 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
               h('div', { class: 'champ' }, h('label', { for: 'f-fin' }, 'Fin'), h('input', { id: 'f-fin', type: 'time', value: etat.fin, onchange: (ev) => { etat.fin = ev.target.value; } })),
             ),
             h('p', { class: 'tres-petit texte-3', style: { margin: '-6px 2px 12px' } }, '🌙 Fin plus tôt que le début (ex : 23 h → 0 h 30) = ça se termine le lendemain.'),
+            h('div', { class: 'champ' },
+              h('span', { class: 'label' }, '🔔 Me prévenir'),
+              h('div', { class: 'puces' }, CHOIX_RAPPEL.map(([v, nom]) => h('button', {
+                class: `puce ${etat.rappel === v ? 'active' : ''}`, onclick: () => { etat.rappel = v; etat.rappelChoisi = true; dessiner(); },
+              }, nom))),
+              h('p', { class: 'tres-petit texte-3', style: { margin: '6px 2px 0' } }, 'Une notification sur ton téléphone, même appli fermée (si les notifications sont activées).'),
+            ),
             h('div', { class: 'champ' },
               h('label', { class: 'interrupteur' },
                 h('span', {}, h('b', {}, '🔁 Répéter chaque semaine'), h('div', { class: 'petit texte-2' }, 'Pour créer ton emploi du temps perso (sport, révisions...)')),
@@ -106,7 +115,7 @@ export function ouvrirFormulaire({ evenement = null, jour = jourChoisi, heureDeb
               const donnees = {
                 categorie: etat.categorie, titre: etat.titre.trim(), matiere: etat.matiere || null, jour: etat.jour,
                 debut: etat.debut, fin: etat.fin, repetition: etat.repetition, jusqua: etat.repetition === 'hebdo' ? etat.jusqua || null : null,
-                couleur: etat.couleur || null, lieu: etat.lieu.trim(), note: etat.note,
+                couleur: etat.couleur || null, lieu: etat.lieu.trim(), note: etat.note, rappel: etat.rappel,
               };
               if (evenement) store.modifier('evenements', evenement.id, donnees);
               else store.ajouter('evenements', { ...donnees, exceptions: [], faits: [] });
