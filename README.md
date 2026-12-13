@@ -3,7 +3,7 @@
 Mon appli perso de lycéen : notes Pronote (avec courbes, simulateur et coach Parcoursup), agenda personnalisable, Pomodoro, fiches de révision et suivi du sport. Elle s'installe sur l'iPhone comme une vraie appli (écran d'accueil, plein écran, notifications).
 
 ## Comment ça marche
-- Un petit serveur Node.js (`serveur.js`) se connecte à Pronote avec la bibliothèque **pawnote-lts**, par **QR code** (aucun mot de passe enregistré), toutes les 20 minutes (sauf la nuit).
+- Un petit serveur Node.js (`serveur.js`) se connecte à Pronote avec la bibliothèque **pawnote-lts**, par **QR code** (aucun mot de passe enregistré), toutes les 10 minutes (sauf la nuit).
 - Toutes les données (jeton Pronote compris) sont **chiffrées** (AES-256-GCM) avant d'être enregistrées.
 - L'appli est protégée par un **code** (blocage après 5 erreurs).
 - Les nouvelles notes déclenchent une **notification** (Web Push) sur les appareils abonnés.
