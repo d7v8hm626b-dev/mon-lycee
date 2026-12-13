@@ -645,3 +645,9 @@ a { color: var(--accent-texte); }
 /* Barres qui poussent */
 .graphique .barre-anim { transform-box: fill-box; transform-origin: 50% 100%; animation: pousser 0.8s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes pousser { from { transform: scaleY(0); } }
+
+/* Scanner de QR code */
+.scan { position: relative; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; margin: 12px 0 6px; }
+.scan video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan .viseur { position: absolute; inset: 12% 18%; border: 3px solid rgba(255, 255, 255, 0.92); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28); animation: viser 1.6s ease-in-out infinite; }
+@keyframes viser { 50% { transform: scale(0.96); opacity: 0.75; } }

@@ -14,6 +14,42 @@ function chargerScript(src) {
   });
 }
 
+function analyserTexteQr(texte) {
+  let qr;
+  try {
+    qr = JSON.parse(texte);
+  } catch {
+    throw new Error('Ce QR code ne vient pas de Pronote : il faut celui de l’icône « QR code » dans Pronote.');
+  }
+  if (!qr || !qr.url || !qr.jeton || !qr.login) throw new Error('Ce QR code ne vient pas de Pronote.');
+  return qr;
+}
+
+/** Cherche un QR code dans une image en essayant plusieurs tailles, puis le centre agrandi. */
+function chercherQrDansImage(source, largeur, hauteur) {
+  const essais = [];
+  for (const t of [1200, 800, 1600, 600, 2400, Math.max(largeur, hauteur)]) {
+    const echelle = Math.min(1, t / Math.max(largeur, hauteur));
+    essais.push({ sx: 0, sy: 0, sl: largeur, sh: hauteur, l: Math.round(largeur * echelle), h: Math.round(hauteur * echelle) });
+  }
+  // Le QR code est souvent petit au milieu d'une grande capture d'écran : on zoome sur le centre.
+  essais.push({ sx: largeur / 4, sy: hauteur / 4, sl: largeur / 2, sh: hauteur / 2, l: Math.round(Math.min(1400, largeur / 2)), h: Math.round(Math.min(1400, largeur / 2) * (hauteur / largeur)) });
+  const deja = new Set();
+  for (const e of essais) {
+    const cle = `${e.sx}-${e.l}`;
+    if (deja.has(cle) || e.l < 50 || e.h < 50) continue;
+    deja.add(cle);
+    const toile = document.createElement('canvas');
+    toile.width = e.l;
+    toile.height = e.h;
+    const ctx = toile.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(source, e.sx, e.sy, e.sl, e.sh, 0, 0, e.l, e.h);
+    const code = window.jsQR(ctx.getImageData(0, 0, e.l, e.h).data, e.l, e.h, { inversionAttempts: 'attemptBoth' });
+    if (code && code.data) return code.data;
+  }
+  return null;
+}
+
 async function lireQrCode(fichier) {
   await chargerScript('/vendor/jsQR.js');
   const url = URL.createObjectURL(fichier);
@@ -21,86 +57,168 @@ async function lireQrCode(fichier) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    for (const tailleMax of [1600, 1000, 2400]) {
-      const echelle = Math.min(1, tailleMax / Math.max(img.naturalWidth, img.naturalHeight));
-      const l = Math.round(img.naturalWidth * echelle);
-      const ht = Math.round(img.naturalHeight * echelle);
-      const toile = document.createElement('canvas');
-      toile.width = l;
-      toile.height = ht;
-      const ctx = toile.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, l, ht);
-      const code = window.jsQR(ctx.getImageData(0, 0, l, ht).data, l, ht);
-      if (code && code.data) {
-        let qr;
-        try { qr = JSON.parse(code.data); } catch { throw new Error('Ce QR code ne vient pas de Pronote.'); }
-        if (!qr.url || !qr.jeton || !qr.login) throw new Error('Ce QR code ne vient pas de Pronote.');
-        return qr;
-      }
-    }
-    throw new Error('Aucun QR code trouvé sur l’image. Recadre bien le QR code et réessaie.');
+    const texte = chercherQrDansImage(img, img.naturalWidth, img.naturalHeight);
+    if (!texte) throw new Error('Aucun QR code trouvé sur cette image. Essaie plutôt le scanner avec la caméra, ou une capture d’écran où le QR code est bien visible.');
+    return analyserTexteQr(texte);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
+/** Scanner en direct avec la caméra (iPhone ou webcam). Renvoie une fonction pour l'arrêter. */
+function scannerCamera(zone, surTrouve) {
+  const video = h('video', { class: 'video-scan', autoplay: true });
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  zone.replaceChildren(
+    h('div', { class: 'scan' }, video, h('div', { class: 'viseur' })),
+    h('p', { class: 'petit texte-2 centre' }, 'Vise le QR code affiché sur ton ordinateur, à 20 ou 30 cm.'),
+  );
+  let flux = null;
+  let fini = false;
+  let minuterie = null;
+  const toile = document.createElement('canvas');
+  const ctx = toile.getContext('2d', { willReadFrequently: true });
+  const arreter = () => {
+    fini = true;
+    clearTimeout(minuterie);
+    if (flux) flux.getTracks().forEach((piste) => piste.stop());
+  };
+  (async () => {
+    try {
+      await chargerScript('/vendor/jsQR.js');
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (fini) return arreter();
+      video.srcObject = flux;
+      await video.play().catch(() => {});
+      const boucle = () => {
+        if (fini || !document.body.contains(video)) return arreter();
+        if (video.readyState >= 2 && video.videoWidth) {
+          const echelle = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+          toile.width = Math.round(video.videoWidth * echelle);
+          toile.height = Math.round(video.videoHeight * echelle);
+          ctx.drawImage(video, 0, 0, toile.width, toile.height);
+          const code = window.jsQR(ctx.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height, { inversionAttempts: 'attemptBoth' });
+          if (code && code.data) {
+            try {
+              const qr = analyserTexteQr(code.data);
+              arreter();
+              surTrouve(qr);
+              return;
+            } catch {
+              // Un autre QR code : on continue de chercher.
+            }
+          }
+        }
+        minuterie = setTimeout(boucle, 160);
+      };
+      boucle();
+    } catch (e) {
+      arreter();
+      zone.replaceChildren(h('p', { class: 'petit rouge' }, e && e.name === 'NotAllowedError'
+        ? '❌ L’accès à la caméra a été refusé. Autorise-le (sur iPhone : Réglages → Safari → Caméra), ou choisis une image.'
+        : `❌ Caméra indisponible (${(e && e.message) || 'erreur'}). Choisis plutôt une image.`));
+    }
+  })();
+  return arreter;
+}
+
 export function ouvrirLiaisonPronote() {
-  feuille('Relier Pronote', (fermer) => {
+  const fermerFeuille = feuille('Relier Pronote', (fermer) => {
     let qr = null;
-    const etatQr = h('p', { class: 'petit texte-2' }, 'Aucune image choisie.');
+    let arreterCamera = null;
+    const etatQr = h('p', { class: 'petit texte-2' }, 'Pas encore de QR code.');
+    const zoneCamera = h('div', {});
     const pin = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '4', placeholder: '4 chiffres', autocomplete: 'off' });
     const bouton = h('button', { class: 'bouton plein', disabled: true }, icone('lien'), 'Relier');
     const message = h('p', { class: 'petit', style: { marginTop: '10px' } });
     const verifier = () => { bouton.disabled = !qr || !/^\d{4}$/.test(pin.value); };
     pin.addEventListener('input', verifier);
-    const fichier = h('input', {
-      type: 'file', accept: 'image/*', class: 'masque',
-      onchange: async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        etatQr.textContent = 'Lecture du QR code…';
-        try {
-          qr = await lireQrCode(f);
-          etatQr.replaceChildren('✅ QR code Pronote lu.');
-        } catch (err) {
-          qr = null;
-          etatQr.replaceChildren(`❌ ${err.message}`);
-        }
+
+    const qrTrouve = (resultat) => {
+      qr = resultat;
+      if (arreterCamera) { arreterCamera(); arreterCamera = null; }
+      zoneCamera.replaceChildren();
+      etatQr.replaceChildren(h('b', { class: 'vert' }, '✅ QR code Pronote lu !'), ' Tape maintenant ton code à 4 chiffres.');
+      verifier();
+      pin.focus();
+    };
+    const lireFichier = async (f) => {
+      if (!f) return;
+      if (arreterCamera) { arreterCamera(); arreterCamera = null; zoneCamera.replaceChildren(); }
+      etatQr.textContent = 'Lecture du QR code…';
+      try {
+        qrTrouve(await lireQrCode(f));
+      } catch (err) {
+        qr = null;
+        etatQr.replaceChildren(`❌ ${err.message}`);
         verifier();
-      },
-    });
+      }
+    };
+
+    const fichier = h('input', { type: 'file', accept: 'image/*', class: 'masque', onchange: (e) => lireFichier(e.target.files[0]) });
+    const cameraDispo = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+    // Sur ordinateur : coller une capture d'écran (Windows + Maj + S, puis Ctrl + V).
+    const coller = (e) => {
+      if (!document.body.contains(bouton)) return document.removeEventListener('paste', coller);
+      const element = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+      if (element) {
+        e.preventDefault();
+        lireFichier(element.getAsFile());
+      }
+    };
+    document.addEventListener('paste', coller);
+
     bouton.addEventListener('click', async () => {
       bouton.disabled = true;
-      message.textContent = 'Connexion à Pronote…';
+      message.textContent = 'Connexion à Pronote… (ça peut prendre 20 secondes)';
       try {
         const r = await store.lierPronote(qr, pin.value);
         if (r.ok) {
-          toast('🎉 Pronote relié !');
+          toast('🎉 Pronote relié ! Tes notes arrivent.');
           confettis();
           fermer();
         } else {
           message.textContent = `❌ ${r.erreur?.message || 'Connexion refusée.'}`;
-          bouton.disabled = false;
+          qr = null;
+          etatQr.replaceChildren('Il faut un nouveau QR code : génère-en un autre sur Pronote et recommence.');
+          verifier();
         }
       } catch (err) {
         message.textContent = `❌ ${err.message}`;
         bouton.disabled = false;
       }
     });
+
     return h('div', {},
       h('ol', { class: 'petit', style: { paddingLeft: '18px', lineHeight: '1.6', margin: '0 0 14px' } },
-        h('li', {}, 'Sur Pronote (via ton ENT), clique sur l’icône ', h('b', {}, 'QR code'), ' et choisis un code à 4 chiffres.'),
-        h('li', {}, 'Fais une capture d’écran du QR code (ou prends-le en photo avec ton iPhone).'),
-        h('li', {}, 'Choisis cette image ci-dessous, tape ton code à 4 chiffres, puis « Relier ».'),
+        h('li', {}, 'Sur ton ordinateur, ouvre Pronote, clique sur l’icône ', h('b', {}, 'QR code'), ' et choisis un code à 4 chiffres.'),
+        h('li', {}, cameraDispo ? 'Touche « Scanner avec la caméra » et vise le QR code. (Ou choisis une capture d’écran.)' : 'Choisis une capture d’écran du QR code.'),
+        h('li', {}, 'Tape le même code à 4 chiffres, puis « Relier ».'),
       ),
-      h('label', { class: 'bouton secondaire plein', style: { cursor: 'pointer' } }, icone('image'), 'Choisir l’image du QR code', fichier),
-      h('div', { style: { margin: '8px 2px 14px' } }, etatQr),
+      h('div', { class: cameraDispo ? 'deux-colonnes' : '' },
+        cameraDispo ? h('button', {
+          class: 'bouton',
+          onclick: () => {
+            if (arreterCamera) arreterCamera();
+            etatQr.textContent = 'Recherche du QR code…';
+            arreterCamera = scannerCamera(zoneCamera, qrTrouve);
+          },
+        }, '📷 Scanner') : null,
+        h('label', { class: 'bouton secondaire', style: { cursor: 'pointer' } }, '🖼️ Image', fichier),
+      ),
+      zoneCamera,
+      h('div', { style: { margin: '10px 2px 4px' } }, etatQr),
+      h('p', { class: 'tres-petit texte-3', style: { margin: '0 2px 14px' } }, 'Sur ordinateur, tu peux aussi faire Windows + Maj + S sur le QR code, puis Ctrl + V ici.'),
       h('div', { class: 'champ' }, h('label', {}, 'Code Pronote à 4 chiffres'), pin),
       bouton,
       message,
-      h('p', { class: 'tres-petit texte-3', style: { marginTop: '12px' } }, 'Ton mot de passe Pronote n’est jamais demandé ni enregistré. Le QR code expire au bout de quelques minutes : fais vite !'),
+      h('p', { class: 'tres-petit texte-3', style: { marginTop: '12px' } }, 'Ton mot de passe Pronote n’est jamais demandé ni enregistré. Chaque QR code ne marche qu’une fois et expire vite.'),
     );
   });
+  return fermerFeuille;
 }
 
 function ouvrirChangementCode() {
